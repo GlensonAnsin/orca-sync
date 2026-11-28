@@ -1,0 +1,89 @@
+"""Orchestration: fetch -> merge -> commit -> push, plus new-device bootstrap."""
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import gitops
+from .engine import Engine, Report
+from .pathmap import Device, Manifest, PathMapper, Project
+
+BRANCH = "main"
+
+
+@dataclass
+class Paths:
+    claude_home: Path
+    root: Path
+
+    def __post_init__(self):
+        self.claude_home = Path(self.claude_home)
+        self.root = Path(self.root)
+
+    @property
+    def repo(self) -> Path: return self.root / "repo"
+    @property
+    def state(self) -> Path: return self.root / "state.json"
+    @property
+    def conflicts(self) -> Path: return self.root / "conflicts"
+    @property
+    def device(self) -> Path: return self.root / "device.json"
+    @property
+    def manifest(self) -> Path: return self.repo / "projects.json"
+
+
+def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:
+    if check_private:
+        gitops.assert_private(remote)
+    paths.root.mkdir(parents=True, exist_ok=True)
+    gitops.clone_or_init(remote, paths.repo, BRANCH)
+    if not paths.device.exists():
+        Device(base_dir=base_dir).save(paths.device)
+
+
+def add_project(paths: Paths, project: Project, local_path: str | None = None) -> None:
+    gitops.fetch_reset(paths.repo, BRANCH)
+    manifest = Manifest.load(paths.manifest)
+    manifest.upsert(project)
+    manifest.save(paths.manifest)
+    if local_path:
+        device = Device.load(paths.device)
+        device.overrides[project.id] = local_path
+        device.save(paths.device)
+    gitops.commit_push(paths.repo, f"manifest: add {project.id}", BRANCH)
+
+
+def sync_once(paths: Paths, dry_run: bool = False) -> Report:
+    last_error = None
+    for _ in range(2):
+        gitops.fetch_reset(paths.repo, BRANCH)
+        mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
+        engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper)
+        report = engine.run(dry_run=dry_run)
+        if dry_run:
+            return report
+        try:
+            gitops.commit_push(paths.repo, "sync", BRANCH)
+        except gitops.PushRejected as e:
+            last_error = e
+            continue
+        engine.save_state()
+        return report
+    raise last_error
+
+
+def bootstrap(paths: Paths) -> list[str]:
+    """Sync, clone any project from the manifest that is missing locally, sync again."""
+    sync_once(paths)
+    manifest = Manifest.load(paths.manifest)
+    device = Device.load(paths.device)
+    cloned = []
+    for pr in manifest.projects:
+        target = Path(device.local_path(pr))
+        if pr.remote and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "clone", "--branch", pr.branch, pr.remote, str(target)],
+                           check=True, capture_output=True, text=True)
+            cloned.append(pr.id)
+    if cloned:
+        sync_once(paths)
+    return cloned

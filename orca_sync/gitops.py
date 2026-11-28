@@ -1,0 +1,57 @@
+"""Thin wrappers over git and gh."""
+import subprocess
+from pathlib import Path
+
+IDENT = ["-c", "user.name=orca-sync", "-c", "user.email=orca-sync@localhost"]
+
+
+class PushRejected(RuntimeError):
+    pass
+
+
+def _git(repo, *args, check=True):
+    return subprocess.run(["git", "-C", str(repo), *args],
+                          capture_output=True, text=True, check=check)
+
+
+def clone_or_init(remote: str, repo: Path, branch: str = "main") -> None:
+    repo = Path(repo)
+    if (repo / ".git").exists():
+        return
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", remote, str(repo)], check=True, capture_output=True, text=True)
+    _git(repo, "checkout", "-B", branch)
+
+
+def fetch_reset(repo: Path, branch: str = "main") -> None:
+    """The clone is a staging mirror: always match origin exactly."""
+    _git(repo, "fetch", "origin", check=False)
+    if _git(repo, "rev-parse", "--verify", f"origin/{branch}", check=False).returncode == 0:
+        _git(repo, "reset", "--hard", f"origin/{branch}")
+
+
+def commit_push(repo: Path, message: str, branch: str = "main") -> bool:
+    _git(repo, "add", "-A")
+    if not _git(repo, "status", "--porcelain").stdout.strip():
+        return False
+    _git(repo, *IDENT, "commit", "-m", message)
+    r = _git(repo, "push", "-u", "origin", branch, check=False)
+    if r.returncode != 0:
+        raise PushRejected(r.stderr.strip())
+    return True
+
+
+def assert_private(remote: str) -> None:
+    if Path(remote).exists():  # local path (tests, bare repos)
+        return
+    try:
+        r = subprocess.run(
+            ["gh", "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"],
+            capture_output=True, text=True)
+    except FileNotFoundError:
+        raise RuntimeError("gh CLI not found; cannot verify the repo is private "
+                           "(install gh or pass --skip-private-check)")
+    if r.returncode != 0:
+        raise RuntimeError(f"could not verify repo privacy: {r.stderr.strip()}")
+    if r.stdout.strip() != "true":
+        raise RuntimeError("refusing to use a public repo; make it private first")
