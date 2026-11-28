@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,7 +29,7 @@ class PathMapTests(unittest.TestCase):
 
     def test_device_local_path_and_override(self):
         dev = Device(base_dir=r"C:\p", overrides={"crest": r"C:\laragon\www\Crest"})
-        self.assertEqual(dev.local_path(Project("myapp")), r"C:\p\myapp")
+        self.assertEqual(dev.local_path(Project("myapp")), os.path.join(r"C:\p", "myapp"))
         self.assertEqual(dev.local_path(Project("crest")), r"C:\laragon\www\Crest")
 
     def test_device_roundtrip(self):
@@ -47,6 +48,19 @@ class PathMapTests(unittest.TestCase):
         self.assertEqual(mp.encoded_for_id("crest"), "C--laragon-www-Crest")
         self.assertIsNone(mp.id_for_encoded("unknown"))
         self.assertIsNone(mp.encoded_for_id("unknown"))
+
+    def test_posix_style_paths_encode_like_claude(self):
+        self.assertEqual(encode_path("/Users/me/my_app"), "-Users-me-my-app")
+        dev = Device("/home/me/projects", {})
+        mp = PathMapper(Manifest([Project("app")]), dev)
+        self.assertEqual(mp.id_for_encoded(encode_path(os.path.join("/home/me/projects", "app"))), "app")
+
+    def test_exact_case_wins_over_case_insensitive(self):
+        m = Manifest([Project("a"), Project("b")])
+        dev = Device("x", {"a": "/p/Foo", "b": "/p/foo"})
+        mp = PathMapper(m, dev)
+        self.assertEqual(mp.id_for_encoded("-p-Foo"), "a")
+        self.assertEqual(mp.id_for_encoded("-p-foo"), "b")
 
 
 if __name__ == "__main__":

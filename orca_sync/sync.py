@@ -42,6 +42,7 @@ def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = Tr
 
 def add_project(paths: Paths, project: Project, local_path: str | None = None) -> None:
     gitops.fetch_reset(paths.repo, BRANCH)
+    gitops.ensure_exact_bytes(paths.repo)
     manifest = Manifest.load(paths.manifest)
     manifest.upsert(project)
     manifest.save(paths.manifest)
@@ -56,6 +57,7 @@ def sync_once(paths: Paths, dry_run: bool = False) -> Report:
     last_error = None
     for _ in range(2):
         gitops.fetch_reset(paths.repo, BRANCH)
+        gitops.ensure_exact_bytes(paths.repo)
         mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
         engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper)
         report = engine.run(dry_run=dry_run)
