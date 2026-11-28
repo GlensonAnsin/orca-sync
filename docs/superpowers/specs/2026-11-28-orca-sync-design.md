@@ -43,6 +43,9 @@ Allowlist (never blocklist) of paths under `~/.claude`:
 Commits are made automatically on change (debounced); pull on start and on interval.
 Merge conflicts: last-writer-wins per file, with the losing version kept in
 `.conflicts/`.
+Plugin manifests (`installed_plugins.json`, `known_marketplaces.json`) are deferred
+in v1: they embed absolute install paths and Orca's Layer 0 already syncs
+enabledPlugins/marketplaces.
 
 ### Layer 2 — Project manifest
 `projects.json` in the config repo: for each project, `id`, git remote URL, and
