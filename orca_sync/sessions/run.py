@@ -1,3 +1,4 @@
+from .. import status
 from ..pathmap import Device, Manifest, PathMapper
 from .adapters import ClaudeSessions, CodexSessions
 from .export import export_all
@@ -31,4 +32,6 @@ def sessions_sync(paths, dry_run=False, now=None, quiet_secs=30):
     imp = import_all(adapters, paths.exchange, paths.tmp_dir, device.device_id, manifest,
                      device, paths.import_state, quiet_secs=quiet_secs, now=now,
                      dry_run=dry_run)
+    if not dry_run:
+        status.record_sessions(paths, exp, imp)
     return exp, imp

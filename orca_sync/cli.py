@@ -140,6 +140,18 @@ def cmd_setup(paths, a):
                      yes=a.yes, install_autostart=_install_autostart)
 
 
+@handler("status")
+def cmd_status(paths, a):
+    from . import status
+    info = status.build_status(paths)
+    for line in status.format_status(info):
+        print(line)
+    if a.check:
+        for line in status.check_pending(paths):
+            print(line)
+    return 1 if status.needs_attention(info) else 0
+
+
 # <<handlers>>
 
 
@@ -191,6 +203,9 @@ def main(argv=None) -> int:
     p.add_argument("--skip-private-check", action="store_true")
     p.add_argument("--no-autostart", action="store_true")
     p.add_argument("--yes", action="store_true")
+
+    p = sub.add_parser("status")
+    p.add_argument("--check", action="store_true", help="also run dry-runs and show pending work")
 
     # <<parsers>>
 

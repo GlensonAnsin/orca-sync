@@ -3,7 +3,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import gitops
+from . import gitops, status
 from .engine import Engine, Report
 from .pathmap import Device, Manifest, PathMapper, Project
 
@@ -100,6 +100,7 @@ def sync_once(paths: Paths, dry_run: bool = False) -> Report:
             last_error = e
             continue
         engine.save_state()
+        status.record_config(paths, report)
         return report
     raise last_error
 

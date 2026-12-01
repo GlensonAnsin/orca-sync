@@ -1,5 +1,6 @@
 import time
 
+from . import status
 from .lock import acquire_singleton
 from .sessions.run import sessions_sync
 from .sync import sync_once
@@ -16,6 +17,7 @@ def _loop(paths, interval, config_every, with_config, iterations, sleep, log) ->
                     log(f"config: pushed {len(rep.pushed)}, pulled {len(rep.pulled)}")
             except Exception as e:  # keep the loop alive on network/git errors
                 log(f"config sync failed: {e}")
+                status.record_error(paths, "config", str(e))
             last_config = time.time()
         try:
             exp, imp = sessions_sync(paths)
@@ -25,6 +27,7 @@ def _loop(paths, interval, config_every, with_config, iterations, sleep, log) ->
                     f"extended {len(imp.extended)}, forked {len(imp.forked)}")
         except Exception as e:
             log(f"session sync failed: {e}")
+            status.record_error(paths, "sessions", str(e))
         n += 1
         if iterations is None or n < iterations:
             sleep(interval)
