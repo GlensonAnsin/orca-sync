@@ -24,9 +24,11 @@ cd orca-sync
 
 **2. Install the tools it needs** (skips what you already have)
 ```
-python -m orca_sync install-prereqs --yes
+python -m orca_sync install-prereqs --yes --syncthing
 gh auth login
 ```
+This installs Git, the GitHub CLI, Python and **Syncthing** (Syncthing is what syncs your chats; drop
+`--syncthing` if you only want settings and memory).
 
 **3. Make a private repo for your settings** (first computer only)
 ```
@@ -41,8 +43,8 @@ python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git
 **Done.** Your settings and memory now sync by themselves, and a new computer also downloads your projects.
 Leave off `--yes` to preview first.
 
-> **Want your chats synced too?** That needs Syncthing, which is a separate install. See
-> [Sync chats between computers](#optional) below.
+> **Want your chats synced too?** Syncthing was installed in step 2, but it still needs one setup in its web page.
+> See [Sync chats between computers](#optional) below.
 
 <p align="center"><img src="assets/shot-welcome.png" alt="Run orca_sync with no command to see the next step" width="720"></p>
 
@@ -108,7 +110,7 @@ stays where it is.
 Chats go straight from computer to computer with [Syncthing](https://syncthing.net/). They never touch the cloud.
 
 ```
-python -m orca_sync install-syncthing --yes
+python -m orca_sync install-syncthing --yes     # skip if you used --syncthing in step 2
 ```
 Then open Syncthing (http://127.0.0.1:8384), add your other computers, and share the folder
 `~/.orca-sync/exchange`. Check with `python -m orca_sync doctor`.
