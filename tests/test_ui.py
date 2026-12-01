@@ -121,6 +121,29 @@ class ViewTests(Modes, unittest.TestCase):
         self.assertIn("\x1b[", "\n".join(lines))                       # match is highlighted
         self.assertIn("1 match(es)", self.text(lines))
 
+    def test_home_screen_for_a_new_and_a_set_up_device(self):
+        new = self.text(views.home_view(None))
+        self.assertIn("gh repo create orca-sync-config --private", new)
+        self.assertIn("setup --remote", new)
+        ready = self.text(views.home_view(self.info()))
+        for want in ("the only commands you need", "status", "sync", "search", "restore --at DATE"):
+            self.assertIn(want, ready)
+        self.assertIn("syncing in the background", ready)
+        stopped = self.text(views.home_view(self.info(watcher_running=False)))
+        self.assertIn("autostart install", stopped)
+        busy = self.text(views.home_view(self.info(conflicts=1)))
+        self.assertIn("needs attention", busy)
+
+    def test_no_command_prints_the_start_here_screen_and_succeeds(self):
+        import tempfile
+        from orca_sync import cli
+        ui.set_mode(color=False, unicode=True)
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(buf):
+            code = cli.main(["--root", d, "--claude-home", d])
+        self.assertEqual(code, 0)
+        self.assertIn("set this device up in two steps", buf.getvalue())
+
     def test_error_line(self):
         self.assertIn("error: nope", ui.strip(views.error("nope")))
 

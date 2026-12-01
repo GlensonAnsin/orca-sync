@@ -186,3 +186,41 @@ def search_view(hits, query: str, regex: bool, limit: int) -> list:
     n = len(hits)
     out.append(ui.line("ok" if n else "info", f"{n} match(es)" + (" (limit reached)" if n >= limit else "")))
     return out
+
+
+# ---- start here ------------------------------------------------------------
+def home_view(info=None) -> list:
+    """What `python -m orca_sync` shows with no command: the next step, not a list of 25 commands."""
+    cmd = "python -m orca_sync"
+    out = ui.banner() + [""]
+    if info is None:
+        steps = [
+            f"{ui.paint('1', 'teal', 'bold')}  Create a private place for your settings (once, on any device):",
+            f"   {ui.paint('gh repo create orca-sync-config --private', 'bold')}",
+            "",
+            f"{ui.paint('2', 'teal', 'bold')}  Set this device up (finds your projects, then syncs in the background):",
+            f"   {ui.paint(cmd + ' setup --remote <your-repo-url> --auto-projects --yes', 'bold')}",
+            "",
+            ui.paint("Already set up another device? Run the same command here.", "gray"),
+        ]
+        out += ui.box(steps, "welcome: set this device up in two steps")
+        return out
+    now = info["now"]
+    cfg = info.get("config")
+    state = ui.line("ok", "syncing in the background") if info["watcher_running"] else \
+        ui.line("warn", f"not running in the background yet: run {ui.paint(cmd + ' autostart install', 'bold')}")
+    last = f"last sync {_ago(now - cfg['at'])}" if cfg else "nothing synced yet"
+    out += [f"device {ui.paint(info['device_id'], 'sky')}   {ui.paint(last, 'gray')}", state]
+    if needs_attention(info):
+        out.append(ui.line("warn", f"something needs attention: run {ui.paint(cmd + ' status', 'bold')}"))
+    out.append("")
+    rows = [
+        (ui.paint("status", "bold", "teal"), "is everything fine?"),
+        (ui.paint("sync", "bold", "teal"), "sync now (the background watcher also does it automatically)"),
+        (ui.paint('search "text"', "bold", "teal"), "find an old conversation on any of your devices"),
+        (ui.paint("restore --at DATE --all --dry-run", "bold", "teal"), "preview getting an older version of your settings back"),
+    ]
+    out += ui.box([f"{pad_}  {desc}" for pad_, desc in [(ui.pad(a, 42), b) for a, b in rows]],
+                  "the only commands you need")
+    out += ["", ui.paint(f"Everything else is optional. See all commands: {cmd} --help", "gray")]
+    return out
