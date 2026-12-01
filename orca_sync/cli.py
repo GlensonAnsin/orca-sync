@@ -3,18 +3,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import autostart as autostart_mod
 from .agents.spec import load_specs
 from .doctor import run_doctor
+from .logfile import make_logger
 from .pathmap import Project
 from .sessions.run import sessions_sync
-from .sync import Paths, add_project, bootstrap, init_repo, sync_once
+from .setup_cmd import run_setup
+from .sync import Paths, add_project, bootstrap, detect_remote, init_repo, sync_once
 from .watch import run_watch
 
+HANDLERS = {}
 
-def _detect_remote(path: str) -> str:
-    r = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"],
-                       capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else ""
+
+def handler(name):
+    def deco(fn):
+        HANDLERS[name] = fn
+        return fn
+    return deco
 
 
 def _print_report(rep, dry_run: bool) -> None:
@@ -38,6 +44,103 @@ def build_paths(a) -> Paths:
     return Paths(Path(a.claude_home), root, Path(a.exchange) if a.exchange else None,
                  agents=specs, session_agents=session_agents,
                  codex_home=codex_home if a.codex_home else None)
+
+
+def _install_autostart(paths) -> str:
+    plan = autostart_mod.make_plan_for_paths(paths)
+    autostart_mod.install(plan)
+    return f"Autostart installed: {plan.path}"
+
+
+@handler("init")
+def cmd_init(paths, a):
+    init_repo(paths, a.remote, a.base_dir, check_private=not a.skip_private_check)
+    print(f"initialised {paths.root}")
+
+
+@handler("add-project")
+def cmd_add_project(paths, a):
+    remote = a.remote or (detect_remote(a.path) if a.path else "")
+    add_project(paths, Project(a.id, remote, a.branch), a.path)
+    print(f"added {a.id} (remote: {remote or 'none'})")
+
+
+@handler("sync")
+def cmd_sync(paths, a):
+    _print_report(sync_once(paths, dry_run=a.dry_run), a.dry_run)
+
+
+@handler("bootstrap")
+def cmd_bootstrap(paths, a):
+    cloned = bootstrap(paths)
+    print("cloned: " + (", ".join(cloned) or "nothing new"))
+
+
+@handler("sessions-sync")
+def cmd_sessions_sync(paths, a):
+    exp, imp = sessions_sync(paths, dry_run=a.dry_run)
+    tag = "[dry-run] " if a.dry_run else ""
+    print(f"{tag}exported {len(exp.exported)}, created {len(imp.created)}, "
+          f"extended {len(imp.extended)}, forked {len(imp.forked)}, "
+          f"live-skipped {len(exp.skipped_live) + len(imp.skipped_live)}")
+    for name in sorted(set(exp.skipped_unknown) | set(imp.skipped_unknown)):
+        print(f"  skipped unregistered project: {name}")
+
+
+@handler("watch")
+def cmd_watch(paths, a):
+    log = make_logger(a.log_file) if a.log_file else print
+    log("watching (Ctrl+C to stop)")
+    try:
+        run_watch(paths, interval=a.interval, config_every=a.config_every,
+                  with_config=not a.no_config, log=log, lock_path=paths.lock_file)
+    except KeyboardInterrupt:
+        log("stopped")
+
+
+@handler("agents")
+def cmd_agents(paths, a):
+    print("claude: built in (skills, agents, commands, CLAUDE.md, keybindings, memory)")
+    for spec in load_specs(paths.root / "agents.json"):
+        home = spec.home_path()
+        n = sum(1 for _ in spec.iter_rel_files())
+        state = f"{n} syncable file(s)" if home.is_dir() else "not installed"
+        print(f"{spec.id}: {home} -> {state}")
+    print("session sync enabled for: " + ", ".join(paths.session_agents))
+
+
+@handler("doctor")
+def cmd_doctor(paths, a):
+    ok = True
+    for good, msg in run_doctor(paths):
+        print(("[ok]   " if good else "[todo] ") + msg)
+        ok = ok and good
+    return 0 if ok else 1
+
+
+@handler("autostart")
+def cmd_autostart(paths, a):
+    plan = autostart_mod.make_plan_for_paths(paths)
+    if a.action == "install":
+        autostart_mod.install(plan)
+        print(f"installed: {plan.path}")
+    elif a.action == "uninstall":
+        print(("removed: " if autostart_mod.uninstall(plan) else "not installed: ") + str(plan.path))
+    else:
+        st = autostart_mod.status(plan)
+        print(f"autostart: {'installed' if st['installed'] else 'not installed'}"
+              f"{'' if st['current'] or not st['installed'] else ' (out of date: run install)'}"
+              f" [{st['path']}]")
+
+
+@handler("setup")
+def cmd_setup(paths, a):
+    return run_setup(paths, remote=a.remote or "", projects=a.project or [], base_dir=a.base_dir,
+                     skip_private_check=a.skip_private_check, autostart=not a.no_autostart,
+                     yes=a.yes, install_autostart=_install_autostart)
+
+
+# <<handlers>>
 
 
 def main(argv=None) -> int:
@@ -73,55 +176,28 @@ def main(argv=None) -> int:
     p.add_argument("--interval", type=int, default=30)
     p.add_argument("--config-every", type=int, default=600)
     p.add_argument("--no-config", action="store_true")
+    p.add_argument("--log-file", default=None)
 
     sub.add_parser("doctor")
     sub.add_parser("agents")
 
+    p = sub.add_parser("autostart")
+    p.add_argument("action", choices=["install", "uninstall", "status"])
+
+    p = sub.add_parser("setup")
+    p.add_argument("--remote")
+    p.add_argument("--project", action="append", metavar="ID=PATH")
+    p.add_argument("--base-dir", default=str(Path.home() / "orca" / "projects"))
+    p.add_argument("--skip-private-check", action="store_true")
+    p.add_argument("--no-autostart", action="store_true")
+    p.add_argument("--yes", action="store_true")
+
+    # <<parsers>>
+
     a = ap.parse_args(argv)
     try:
         paths = build_paths(a)
-        if a.cmd == "init":
-            init_repo(paths, a.remote, a.base_dir, check_private=not a.skip_private_check)
-            print(f"initialised {paths.root}")
-        elif a.cmd == "add-project":
-            remote = a.remote or (_detect_remote(a.path) if a.path else "")
-            add_project(paths, Project(a.id, remote, a.branch), a.path)
-            print(f"added {a.id} (remote: {remote or 'none'})")
-        elif a.cmd == "sync":
-            _print_report(sync_once(paths, dry_run=a.dry_run), a.dry_run)
-        elif a.cmd == "bootstrap":
-            cloned = bootstrap(paths)
-            print("cloned: " + (", ".join(cloned) or "nothing new"))
-        elif a.cmd == "sessions-sync":
-            exp, imp = sessions_sync(paths, dry_run=a.dry_run)
-            tag = "[dry-run] " if a.dry_run else ""
-            print(f"{tag}exported {len(exp.exported)}, created {len(imp.created)}, "
-                  f"extended {len(imp.extended)}, forked {len(imp.forked)}, "
-                  f"live-skipped {len(exp.skipped_live) + len(imp.skipped_live)}")
-            for name in sorted(set(exp.skipped_unknown) | set(imp.skipped_unknown)):
-                print(f"  skipped unregistered project: {name}")
-        elif a.cmd == "watch":
-            print("watching (Ctrl+C to stop)")
-            try:
-                run_watch(paths, interval=a.interval, config_every=a.config_every,
-                          with_config=not a.no_config)
-            except KeyboardInterrupt:
-                print("stopped")
-        elif a.cmd == "agents":
-            print("claude: built in (skills, agents, commands, CLAUDE.md, keybindings, memory)")
-            for spec in load_specs(paths.root / "agents.json"):
-                home = spec.home_path()
-                n = sum(1 for _ in spec.iter_rel_files())
-                state = f"{n} syncable file(s)" if home.is_dir() else "not installed"
-                print(f"{spec.id}: {home} -> {state}")
-            print("session sync enabled for: " + ", ".join(paths.session_agents))
-        elif a.cmd == "doctor":
-            ok = True
-            for good, msg in run_doctor(paths):
-                print(("[ok]   " if good else "[todo] ") + msg)
-                ok = ok and good
-            return 0 if ok else 1
+        return HANDLERS[a.cmd](paths, a) or 0
     except (RuntimeError, subprocess.CalledProcessError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    return 0

@@ -77,6 +77,12 @@ def add_project(paths: Paths, project: Project, local_path: str | None = None) -
     gitops.commit_push(paths.repo, f"manifest: add {project.id}", BRANCH)
 
 
+def detect_remote(path: str) -> str:
+    r = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def sync_once(paths: Paths, dry_run: bool = False) -> Report:
     last_error = None
     for _ in range(2):
