@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 280" width="1000" height="280" role="img" aria-label="orca-sync: keep every device in step">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#06182b"/>
+      <stop offset="1" stop-color="#0b3a52"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#67e8f9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="280" rx="28" fill="url(#bg)"/>
+  <g opacity="0.07" fill="#ffffff">
+    <path d="M0 232 C120 208 200 256 320 232 C440 208 520 256 640 232 C760 208 840 256 1000 228 L1000 280 L0 280 Z"/>
+  </g>
+  <g transform="translate(46 14) scale(0.98)">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2a4a"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="128" cy="128" r="120"/></clipPath>
+  </defs>
+
+  <!-- background disc -->
+  <circle cx="128" cy="128" r="120" fill="url(#sea)"/>
+
+  <!-- waves -->
+  <g clip-path="url(#disc)" fill="#ffffff" opacity="0.10">
+    <path d="M0 176 C40 160 70 192 110 176 C150 160 180 192 220 176 C240 168 250 172 256 174 L256 256 L0 256 Z"/>
+  </g>
+  <g clip-path="url(#disc)" fill="#ffffff" opacity="0.08">
+    <path d="M0 200 C40 184 70 216 110 200 C150 184 180 216 220 200 C240 192 250 196 256 198 L256 256 L0 256 Z"/>
+  </g>
+
+  <!-- sync ring: two arrows chasing each other -->
+  <g fill="none" stroke="url(#ring)" stroke-width="9" stroke-linecap="round">
+    <path d="M 46 98 A 88 88 0 0 1 188 52"/>
+    <path d="M 210 158 A 88 88 0 0 1 68 204"/>
+  </g>
+  <g fill="#67e8f9">
+    <path d="M 196 36 L 208 70 L 176 62 Z" transform="rotate(8 192 52)"/>
+    <path d="M 60 220 L 48 186 L 80 194 Z" transform="rotate(8 64 204)"/>
+  </g>
+
+  <!-- orca -->
+  <g transform="translate(0 4)">
+    <!-- body -->
+    <path fill="#0a0f1a" d="M62 134 C62 108 96 92 134 97 C164 101 184 114 200 132
+             C190 133 184 139 180 146 C166 164 122 178 92 170 C72 164 62 152 62 134 Z"/>
+    <!-- fluke -->
+    <path fill="#0a0f1a" d="M194 131 C206 114 222 108 232 98 C231 114 226 128 214 135
+             C226 140 232 150 234 162 C222 156 208 152 194 144 Z"/>
+    <!-- dorsal fin -->
+    <path fill="#0a0f1a" d="M128 98 C130 78 140 68 150 62 C150 76 152 90 158 102 Z"/>
+    <!-- pectoral fin -->
+    <path fill="#0a0f1a" d="M122 158 C126 172 120 184 108 192 C116 176 106 168 100 164 Z"/>
+    <!-- belly -->
+    <path fill="#f8fafc" d="M70 146 C92 168 130 174 168 152 C176 148 180 146 182 146
+             C168 166 122 182 92 172 C80 168 72 158 70 146 Z"/>
+    <!-- eye patch -->
+    <ellipse cx="98" cy="118" rx="13" ry="6.5" transform="rotate(-18 98 118)" fill="#f8fafc"/>
+  </g>
+</g>
+  <text x="330" y="140" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="url(#word)">orca-sync</text>
+  <text x="334" y="180" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="28" fill="#a5d8e6">Every device, in step.</text>
+  <text x="334" y="214" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" fill="#5fa8bd" letter-spacing="1.2">Projects · skills · memory · sessions</text>
+<text x="334" y="244" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" fill="#5fa8bd" letter-spacing="1.2">Claude · Codex · OpenCode</text>
+<text x="620" y="244" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" fill="#5fa8bd" letter-spacing="1.2">Windows · macOS · Linux</text>
+</svg>
