@@ -278,6 +278,28 @@ def cmd_health_task(paths, a):
         print(f"health task: {'installed (' + st['via'] + ')' if st['installed'] else 'not installed'}")
 
 
+@handler("backups")
+def cmd_backups(paths, a):
+    from . import backups
+    if a.action == "list":
+        for b in backups.list_backups(paths, a.limit):
+            print(f"{b.commit[:10]}  {b.when}  {b.files:>3} file(s)  {b.subject}")
+    else:
+        print(f"snapshot created and pushed: {backups.snapshot(paths, a.name or '')}")
+
+
+@handler("restore")
+def cmd_restore(paths, a):
+    from . import backups
+    items = backups.restore(paths, a.at, key=a.key, all_=a.all, dry_run=a.dry_run)
+    for i in items:
+        if i.status != "same":
+            print(f"{'would restore' if a.dry_run and i.status == 'restored' else i.status:<14} {i.key}")
+    n = sum(1 for i in items if i.status == "restored")
+    print(f"{n} file(s) {'would be ' if a.dry_run else ''}restored; originals saved under {paths.restore_backups_dir}"
+          if n and not a.dry_run else f"{n} file(s) {'would be ' if a.dry_run else ''}restored")
+
+
 # <<handlers>>
 
 
@@ -363,6 +385,17 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("health-task")
     p.add_argument("action", choices=["install", "uninstall", "status"])
+
+    p = sub.add_parser("backups")
+    p.add_argument("action", choices=["list", "snapshot"])
+    p.add_argument("name", nargs="?")
+    p.add_argument("--limit", type=int, default=20)
+
+    p = sub.add_parser("restore")
+    p.add_argument("--at", required=True, help="commit, snapshot tag or date YYYY-MM-DD[THH:MM]")
+    p.add_argument("--key")
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
 
     # <<parsers>>
 

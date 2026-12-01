@@ -54,6 +54,8 @@ class Paths:
     def status_file(self) -> Path: return self.root / "status.json"
     @property
     def trash_dir(self) -> Path: return self.root / "trash"
+    @property
+    def restore_backups_dir(self) -> Path: return self.root / "restore-backups"
 
 
 def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:
