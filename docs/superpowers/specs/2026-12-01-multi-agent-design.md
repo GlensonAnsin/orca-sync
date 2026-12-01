@@ -16,7 +16,7 @@ the user across devices.
 |---|---|---|
 | Claude Code | `~/.claude` | already supported |
 | Codex CLI | `~/.codex` (840 MB) | `config.toml`, `skills/`, `session_index.jsonl`, `sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` (53 files, 257 MB, max 23 MB), SQLite state (`state_5.sqlite`, `logs_2.sqlite`), `auth.json` (credential), sandbox/cache/tmp dirs |
-| OpenCode | `~/.config/opencode` (62 MB, mostly `node_modules`) | CLI on PATH; this folder holds only settings and plugins; session store not located |
+| OpenCode | config `~/.config/opencode` (62 MB, mostly `node_modules`); data `~/.local/share/opencode` (`opencode.db` SQLite + WAL, `log/`), state `~/.local/state/opencode` (`prompt-history.jsonl`, `model.json`, ...) | CLI on PATH. Sessions are **rows in `opencode.db`** (`session`, `session_v2`, `session_message`, ...), in the same database as credential tables (`account`, `credential`, `session_share.secret`); schema is mid-migration (50 migrations, both `session` and `session_v2`). The CLI offers `opencode session export` (JSON) and `opencode session import` (file or URL) |
 | Antigravity (shown as `~/.gemini`) | IDE data and a browser profile | no CLI session format; **out of scope** |
 | Cursor, Aider, Copilot CLI, Amp, Goose, others | not present | covered only through the registry (user-added entries), unverified |
 
@@ -79,6 +79,18 @@ Codex's own scan (`backfill_state`) lists them must be verified on a real second
 If it does not, a follow-up adds an opt-in step that appends to `session_index.jsonl` and,
 only when Codex is not running, inserts `threads` rows via SQLite's own API.
 
+### 4. OpenCode sessions (investigation first, adapter gated on its result)
+`opencode.db` is never copied or opened for writing (credential tables live in it). The only
+supported route is OpenCode's own `session export` / `session import`. This round delivers
+an **investigation task**, not an adapter: using a throwaway session, record (a) the exported
+JSON shape and where the working directory / project is stored, (b) how `session import`
+treats an id that already exists (replace, duplicate or fail) and whether it keeps the
+original id, (c) whether export works while OpenCode's background service is running. The
+result is written to `docs/superpowers/notes/opencode-sessions.md`. An adapter is built only
+if import is non-destructive and id-preserving or id-rewritable; its unit would be a whole
+JSON document (replace-or-fork), not an append-only log. Config for OpenCode is synced
+through the registry as above.
+
 ## Safety
 - Credentials, SQLite files, logs, caches and sandbox folders are denied for every agent by
   the global list; a registry entry cannot allow them.
@@ -109,9 +121,11 @@ date-path preservation, archived/unknown skipped) and a two-device Codex integra
 ## Open questions
 1. Does Codex list an imported rollout without touching its SQLite? (needs a real
    two-device test; see section 3.)
-2. Where does OpenCode keep sessions? Locate before any adapter is written.
+2. Is OpenCode's `session export`/`import` safe and id-preserving enough to build an adapter
+   on? (answered by the investigation task in section 4).
 3. Does Codex resume a rollout whose `cwd` was localised for another OS? Expected yes.
 
 ## Out of scope
-Antigravity/IDE data, writing to any agent's SQLite (v1), agents not present here beyond
+Antigravity/IDE data, writing to or copying any agent's SQLite file (v1; this includes
+`opencode.db`), an OpenCode session adapter (only the investigation is in scope), agents not present here beyond
 registry entries, syncing credentials, `history`-style prompt histories.
