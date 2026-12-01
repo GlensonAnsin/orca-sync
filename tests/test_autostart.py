@@ -21,11 +21,28 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn("--codex-home", b)
 
     def test_vbs_quotes_every_part_and_runs_hidden(self):
-        vbs = au.windows_vbs(PYW, ARGS)
-        self.assertIn('CreateObject("WScript.Shell").Run', vbs)
+        vbs = au.windows_vbs(PYW, ARGS, r"C:\proj dir")
+        self.assertIn('CreateObject("WScript.Shell")', vbs)
+        self.assertIn('sh.Run "', vbs)
         self.assertIn('""C:\\Program Files\\Python312\\pythonw.exe""', vbs)
         self.assertIn('""watch""', vbs)
         self.assertTrue(vbs.rstrip().endswith(", 0, False"))
+
+    def test_every_launcher_sets_the_working_directory(self):
+        # `python -m orca_sync` only resolves from the folder that contains the package.
+        vbs = au.windows_vbs(PYW, ARGS, r"C:\proj dir")
+        self.assertIn('sh.CurrentDirectory = "C:\\proj dir"', vbs)
+        self.assertLess(vbs.index("CurrentDirectory"), vbs.index("sh.Run"))
+        self.assertIn("<key>WorkingDirectory</key><string>/opt/orca sync</string>",
+                      au.launchd_plist("/py", ["-m", "orca_sync"], "/log", "/opt/orca sync"))
+        self.assertIn('WorkingDirectory="/opt/orca sync"',
+                      au.systemd_unit("/py", ["-m", "orca_sync"], "/opt/orca sync"))
+        self.assertIn("Path=/opt/orca sync",
+                      au.xdg_desktop("/py", ["-m", "orca_sync"], "/opt/orca sync"))
+        self.assertNotIn("CurrentDirectory", au.windows_vbs(PYW, ARGS))
+
+    def test_package_dir_contains_the_package(self):
+        self.assertTrue((au.package_dir() / "orca_sync" / "__init__.py").is_file())
 
     def test_plist(self):
         p = au.launchd_plist("/usr/bin/python3", ["-m", "orca_sync", "watch"], "/tmp/a&b.log")
@@ -116,6 +133,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.system, "linux")
         self.assertIn(str(self.tmp / "ex"), plan.content)
         self.assertIn(str(paths.watch_log), plan.content)
+        self.assertIn(f'WorkingDirectory="{au.package_dir()}"', plan.content)
 
 
 if __name__ == "__main__":
