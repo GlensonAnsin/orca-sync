@@ -30,7 +30,7 @@ def parse_project(spec: str):
 
 
 def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=False,
-              autostart=True, yes=False, out=print, install_autostart=None) -> int:
+              autostart=True, yes=False, auto_projects=False, out=print, install_autostart=None) -> int:
     out("Checking prerequisites:")
     for ok, msg in prerequisites(paths, remote):
         out(("  [ok]   " if ok else "  [todo] ") + msg)
@@ -45,6 +45,19 @@ def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=
         pid, path = parse_project(spec)
         add_project(paths, Project(pid, detect_remote(path)), path)
         out(f"Registered project {pid} -> {path}")
+    if auto_projects:
+        from .pathmap import Device, Manifest
+        from .projects_discover import discover, format_candidates
+        from .sync import add_projects
+        found = [c for c in discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
+                 if not c.registered]
+        for line in format_candidates(found):
+            out("  found: " + line)
+        if found:
+            add_projects(paths, [(Project(c.id, c.remote), c.path) for c in found])
+            out(f"Registered {len(found)} discovered project(s).")
+        else:
+            out("No new projects discovered.")
     rep = sync_once(paths, dry_run=True)
     out(f"Dry run: would push {len(rep.pushed)}, pull {len(rep.pulled)}, "
         f"conflicts {len(rep.conflicts)}, blocked {len(rep.blocked)}")

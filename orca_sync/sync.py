@@ -78,6 +78,21 @@ def add_project(paths: Paths, project: Project, local_path: str | None = None) -
     gitops.commit_push(paths.repo, f"manifest: add {project.id}", BRANCH)
 
 
+def add_projects(paths: Paths, items) -> None:
+    """Register several projects with a single manifest commit. items: [(Project, local_path|None)]."""
+    gitops.fetch_reset(paths.repo, BRANCH)
+    gitops.ensure_exact_bytes(paths.repo)
+    manifest = Manifest.load(paths.manifest)
+    device = Device.load(paths.device)
+    for project, local_path in items:
+        manifest.upsert(project)
+        if local_path:
+            device.overrides[project.id] = local_path
+    manifest.save(paths.manifest)
+    device.save(paths.device)
+    gitops.commit_push(paths.repo, f"manifest: add {len(items)} project(s)", BRANCH)
+
+
 def detect_remote(path: str) -> str:
     r = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"],
                        capture_output=True, text=True)

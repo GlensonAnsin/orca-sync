@@ -143,7 +143,7 @@ def cmd_autostart(paths, a):
 def cmd_setup(paths, a):
     return run_setup(paths, remote=a.remote or "", projects=a.project or [], base_dir=a.base_dir,
                      skip_private_check=a.skip_private_check, autostart=not a.no_autostart,
-                     yes=a.yes, install_autostart=_install_autostart)
+                     yes=a.yes, auto_projects=a.auto_projects, install_autostart=_install_autostart)
 
 
 @handler("status")
@@ -197,6 +197,34 @@ def cmd_trash(paths, a):
         print(f"removed {trash.purge(paths, a.older_than)} file(s)")
 
 
+@handler("projects")
+def cmd_projects(paths, a):
+    from .pathmap import Device, Manifest, Project
+    from .projects_discover import discover, format_candidates
+    from .sync import add_projects
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    cands = discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
+    if a.action == "discover":
+        for line in format_candidates(cands):
+            print(line)
+        print(f"{len(cands)} candidate(s), {sum(1 for c in cands if not c.registered)} not registered")
+        return
+    if not a.all and not a.only:
+        raise RuntimeError("pass --all or --only ID[,ID]")
+    wanted = None if a.all else {x.strip() for x in a.only.split(",") if x.strip()}
+    if wanted:
+        unknown = wanted - {c.id for c in cands}
+        if unknown:
+            raise RuntimeError("unknown candidate id(s): " + ", ".join(sorted(unknown)))
+    chosen = [c for c in cands if not c.registered and (wanted is None or c.id in wanted)]
+    for line in format_candidates(chosen):
+        print(("would add: " if a.dry_run else "adding:    ") + line)
+    if chosen and not a.dry_run:
+        add_projects(paths, [(Project(c.id, c.remote), c.path) for c in chosen])
+    print(f"{len(chosen)} project(s) {'would be ' if a.dry_run else ''}registered")
+
+
 # <<handlers>>
 
 
@@ -248,6 +276,7 @@ def main(argv=None) -> int:
     p.add_argument("--base-dir", default=str(Path.home() / "orca" / "projects"))
     p.add_argument("--skip-private-check", action="store_true")
     p.add_argument("--no-autostart", action="store_true")
+    p.add_argument("--auto-projects", action="store_true")
     p.add_argument("--yes", action="store_true")
 
     p = sub.add_parser("status")
@@ -264,6 +293,12 @@ def main(argv=None) -> int:
     p.add_argument("key", nargs="?")
     p.add_argument("--at")
     p.add_argument("--older-than", type=int, dest="older_than")
+
+    p = sub.add_parser("projects")
+    p.add_argument("action", choices=["discover", "add"])
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--only")
+    p.add_argument("--dry-run", action="store_true")
 
     # <<parsers>>
 
