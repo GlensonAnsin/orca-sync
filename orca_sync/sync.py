@@ -83,14 +83,18 @@ def detect_remote(path: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def build_engine(paths: Paths) -> Engine:
+    mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
+    return Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
+                  agents=paths.agents)
+
+
 def sync_once(paths: Paths, dry_run: bool = False) -> Report:
     last_error = None
     for _ in range(2):
         gitops.fetch_reset(paths.repo, BRANCH)
         gitops.ensure_exact_bytes(paths.repo)
-        mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
-        engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
-                        agents=paths.agents)
+        engine = build_engine(paths)
         report = engine.run(dry_run=dry_run)
         if dry_run:
             return report

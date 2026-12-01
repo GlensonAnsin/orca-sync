@@ -152,6 +152,30 @@ def cmd_status(paths, a):
     return 1 if status.needs_attention(info) else 0
 
 
+@handler("conflicts")
+def cmd_conflicts(paths, a):
+    from . import conflicts
+    if a.action == "list":
+        entries = conflicts.list_entries(paths)
+        for e in entries:
+            flag = "differs" if conflicts.differs(paths, e) else "same as local"
+            print(f"{e.stamp}  {e.key}  [{flag}]")
+        print(f"{len(entries)} saved conflict copy/copies")
+    elif a.action == "diff":
+        _need_key(a)
+        print(conflicts.diff(paths, a.key, a.at) or "(no differences)")
+    elif a.action == "restore":
+        _need_key(a)
+        print(f"restored {conflicts.restore(paths, a.key, a.at)} (previous file saved as a conflict copy)")
+    else:
+        print(f"removed {conflicts.clear(paths, a.older_than)} file(s)")
+
+
+def _need_key(a):
+    if not a.key:
+        raise RuntimeError(f"`{a.cmd} {a.action}` needs a KEY (see `{a.cmd} list`)")
+
+
 # <<handlers>>
 
 
@@ -206,6 +230,12 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("status")
     p.add_argument("--check", action="store_true", help="also run dry-runs and show pending work")
+
+    p = sub.add_parser("conflicts")
+    p.add_argument("action", choices=["list", "diff", "restore", "clear"])
+    p.add_argument("key", nargs="?")
+    p.add_argument("--at")
+    p.add_argument("--older-than", type=int, dest="older_than")
 
     # <<parsers>>
 

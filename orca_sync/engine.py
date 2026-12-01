@@ -72,7 +72,7 @@ class Engine:
             return rel if allowlist.memory_match(rel) else None
         return None
 
-    def _key_to_path(self, key: str):
+    def key_to_path(self, key: str):
         if key.startswith("agents/"):
             parts = key.split("/", 2)
             if len(parts) < 3:
@@ -164,7 +164,7 @@ class Engine:
         rep = Report()
         for key in sorted(set(local) | self._repo_keys()):
             repo_path = self.repo / key
-            lp = local.get(key) or self._key_to_path(key)
+            lp = local.get(key) or self.key_to_path(key)
             if lp is None:
                 continue
             transform = self._transform_for(key)
@@ -192,7 +192,7 @@ class Engine:
             if action == "conflict":
                 rep.conflicts.append(key)
                 if not dry_run:
-                    dest = self.conflicts_dir / key.replace("/", "__") / time.strftime("%Y%m%d-%H%M%S")
+                    dest = self.conflicts_dir / time.strftime("%Y%m%d-%H%M%S") / key
                     self._copy(repo_path, dest)
                 action = "push"
             if action == "push":
