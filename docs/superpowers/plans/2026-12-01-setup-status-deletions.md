@@ -1083,7 +1083,7 @@ class StatusTests(unittest.TestCase):
         self.assertTrue(status.needs_attention(info))
         text = "\n".join(status.format_status(info))
         self.assertIn("pushed 2, pulled 1", text)
-        self.assertIn("BLOCKED", text) if False else self.assertIn("private key", text)
+        self.assertIn("private key", text)
 
     def test_success_clears_previous_error_and_error_needs_attention(self):
         status.record_error(self.paths, "config", "boom")
@@ -1131,8 +1131,6 @@ class StatusTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 ```
-Fix before running: in `test_records_and_formats`, replace the odd last line with the plain assertion `self.assertIn("private key", text)`.
-
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `python -m unittest tests.test_status -v`
