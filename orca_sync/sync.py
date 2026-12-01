@@ -83,18 +83,19 @@ def detect_remote(path: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def build_engine(paths: Paths) -> Engine:
+def build_engine(paths: Paths, allow_mass_delete: bool = False) -> Engine:
     mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
     return Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
-                  agents=paths.agents)
+                  agents=paths.agents, trash_dir=paths.trash_dir,
+                  allow_mass_delete=allow_mass_delete)
 
 
-def sync_once(paths: Paths, dry_run: bool = False) -> Report:
+def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = False) -> Report:
     last_error = None
     for _ in range(2):
         gitops.fetch_reset(paths.repo, BRANCH)
         gitops.ensure_exact_bytes(paths.repo)
-        engine = build_engine(paths)
+        engine = build_engine(paths, allow_mass_delete)
         report = engine.run(dry_run=dry_run)
         if dry_run:
             return report
