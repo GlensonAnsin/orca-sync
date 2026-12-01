@@ -241,6 +241,43 @@ def cmd_notify(paths, a):
     print(f"notifications {'on' if dev.notify else 'off'}")
 
 
+@handler("health")
+def cmd_health(paths, a):
+    import time
+    from . import health
+    from .lock import acquire_singleton
+
+    def once():
+        checks = health.run_health(paths)
+        for line in health.format_checks(checks):
+            print(line)
+        if a.notify:
+            health.notify_if_needed(paths, checks)
+        return health.overall(checks)
+
+    if not a.loop:
+        return once()
+    with acquire_singleton(paths.root / "health.lock"):
+        while True:
+            once()
+            time.sleep(a.every)
+
+
+@handler("health-task")
+def cmd_health_task(paths, a):
+    from . import scheduler
+    plan = scheduler.make_plan_for_paths(paths)
+    if a.action == "install":
+        how = scheduler.install(plan)
+        print("hourly health check scheduled" if how == "scheduled"
+              else "the OS scheduler refused a non-admin task; installed a hidden startup loop instead")
+    elif a.action == "uninstall":
+        print("removed" if scheduler.uninstall(plan) else "not installed")
+    else:
+        st = scheduler.status(plan)
+        print(f"health task: {'installed (' + st['via'] + ')' if st['installed'] else 'not installed'}")
+
+
 # <<handlers>>
 
 
@@ -318,6 +355,14 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("notify")
     p.add_argument("action", choices=["on", "off", "test"])
+
+    p = sub.add_parser("health")
+    p.add_argument("--notify", action="store_true")
+    p.add_argument("--loop", action="store_true")
+    p.add_argument("--every", type=int, default=3600)
+
+    p = sub.add_parser("health-task")
+    p.add_argument("action", choices=["install", "uninstall", "status"])
 
     # <<parsers>>
 
