@@ -10,7 +10,7 @@ args = sys.argv[1:]
 
 
 def norm(p):
-    return p.replace("\\", "/").rstrip("/").lower()
+    return os.path.realpath(p).replace("\\", "/").rstrip("/").lower()
 
 
 def sessions():
