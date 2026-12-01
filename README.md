@@ -19,15 +19,25 @@
 
 ## The short version
 
-**Set it up once. After that it runs by itself.** There are a lot of commands in this tool, but you only ever need
-four of them. The rest are optional extras and repair tools.
+**Set it up once per device. After that it runs by itself.** The same few commands work on your first computer and
+on every new one.
+
+| Step | You want to… | Run |
+|---|---|---|
+| 1 | Install what is needed (Git, GitHub CLI, Python), then sign in to GitHub | `python -m orca_sync install-prereqs --yes` and `gh auth login` |
+| 2 | Make a private home for your settings (**first device only**) | `gh repo create orca-sync-config --private` |
+| 3 | Set this device up (**every device, the same command**) | `python -m orca_sync setup --remote <your-repo-url> --auto-projects --yes` |
+
+On a new computer, step 3 also downloads the projects you already have on your other devices. That is the whole
+setup. Day to day you only need:
 
 | You want to… | Run |
 |---|---|
-| Set this device up (once) | `python -m orca_sync setup --remote <your-repo-url> --auto-projects --yes` |
 | Know if everything is fine | `python -m orca_sync status` |
 | Sync right now (it also happens automatically) | `python -m orca_sync sync` |
 | Find an old conversation | `python -m orca_sync search "some words"` |
+
+The guides below are the same steps with more explanation, not different commands.
 
 Not sure what to do next? Run `python -m orca_sync` with nothing after it. It looks at this device and tells you.
 
@@ -83,15 +93,15 @@ command covers the rest.
 ### Guide 2: Add another device
 This is the whole point: the new computer picks up everything from the first.
 
-1. Install Python, Git and Orca, and clone orca-sync (step 2 above).
-2. Connect it to the same private repo and let it download everything:
+1. Install Python and Git by hand if the computer has neither, then clone orca-sync (Guide 1, step 2) and run
+   `python -m orca_sync install-prereqs --yes` and `gh auth login`.
+2. Run **the same setup command** you used on the first device (skip creating the repo; it already exists):
    ```
-   python -m orca_sync init --remote https://github.com/<you>/orca-sync-config.git
-   python -m orca_sync bootstrap
+   python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --auto-projects --yes
    ```
-   `bootstrap` syncs your settings and clones any project that is missing. Projects go under `~\orca\projects`
-   unless `device.json` says otherwise.
-3. Turn on background syncing: `python -m orca_sync autostart install`.
+   It downloads your settings, **downloads the projects you have on your other devices** (into `~\orca\projects`
+   unless `device.json` says otherwise), registers any projects already on this computer, and turns on background
+   syncing. Leave off `--yes` to preview first.
 
 Want conversations on the new device too? Continue with Guide 3.
 
@@ -284,7 +294,7 @@ grouped list.
 |---|---|
 | `init --remote URL` | Connects a device to the settings repo (`setup` does this for you) |
 | `add-project ID [--path] [--remote] [--profile]` | Registers one project |
-| `bootstrap` | Syncs, then clones projects that are missing on this device |
+| `bootstrap` | Syncs, then downloads projects missing on this device (`setup` already does this) |
 | `sessions-sync [--dry-run]` | Syncs conversations now |
 | `watch [--no-config]` | The background loop (autostart runs this) |
 </details>

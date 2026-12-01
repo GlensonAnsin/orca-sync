@@ -138,19 +138,37 @@ def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = Fal
     raise last_error
 
 
-def bootstrap(paths: Paths) -> list[str]:
-    """Sync, clone any project from the manifest that is missing locally, sync again."""
-    sync_once(paths)
+def projects_to_clone(paths: Paths) -> list:
+    """Projects in the manifest that have a git remote but no folder on this device (respecting profiles)."""
     device = Device.load(paths.device)
     manifest = Manifest.load(paths.manifest).active(device)
-    cloned = []
-    for pr in manifest.projects:
+    return [pr for pr in manifest.projects if pr.remote and not Path(device.local_path(pr)).exists()]
+
+
+def clone_missing(paths: Paths, strict: bool = True):
+    """Clone every project from projects_to_clone. Returns (cloned_ids, [(id, error)]).
+    With strict=True the first failure raises; otherwise failures are collected and the rest still run."""
+    device = Device.load(paths.device)
+    cloned, failed = [], []
+    for pr in projects_to_clone(paths):
         target = Path(device.local_path(pr))
-        if pr.remote and not target.exists():
-            target.parent.mkdir(parents=True, exist_ok=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
             subprocess.run(["git", "clone", "--branch", pr.branch, pr.remote, str(target)],
                            check=True, capture_output=True, text=True)
             cloned.append(pr.id)
+        except subprocess.CalledProcessError as e:
+            if strict:
+                raise
+            lines = (e.stderr or "").strip().splitlines()
+            failed.append((pr.id, lines[-1] if lines else "git clone failed"))
+    return cloned, failed
+
+
+def bootstrap(paths: Paths) -> list[str]:
+    """Sync, clone any project from the manifest that is missing locally, sync again."""
+    sync_once(paths)
+    cloned, _ = clone_missing(paths)
     if cloned:
         sync_once(paths)
     return cloned

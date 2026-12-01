@@ -79,6 +79,58 @@ class SetupTests(unittest.TestCase):
         self.assertEqual([p.id for p in Manifest.load(self.paths.manifest).projects], ["app"])
         self.assertIn("Registered 1 discovered project(s).", "\n".join(self.out))
 
+    def second_device_with_a_project_on_another(self):
+        from orca_sync.pathmap import Project
+        from orca_sync.sync import add_project
+        from tests.helpers import git, make_device
+        src = self.tmp / "src.git"
+        git("init", "--bare", "-b", "main", str(src))
+        seed = self.tmp / "seed"
+        git("clone", str(src), str(seed))
+        write(seed / "README.md", "hi")
+        git("-C", str(seed), "add", "-A")
+        git("-C", str(seed), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "i")
+        git("-C", str(seed), "push", "origin", "HEAD:main")
+        first = make_device(self.tmp, "first", self.remote)
+        add_project(first, Project("app", str(src)))
+        second_home = self.tmp / "second" / "claude"
+        second_home.mkdir(parents=True)
+        return Paths(second_home, self.tmp / "second" / "root", exchange_dir=self.tmp / "second" / "ex",
+                     codex_home=self.tmp / "second" / "codex"), self.tmp / "second" / "projects"
+
+    def test_setup_on_a_second_device_downloads_the_projects_it_is_missing(self):
+        paths, base = self.second_device_with_a_project_on_another()
+        out = []
+        code = run_setup(paths, remote=self.remote, base_dir=str(base), skip_private_check=True, projects=[],
+                         autostart=False, yes=True, out=out.append)
+        self.assertEqual(code, 0)
+        self.assertTrue((base / "app" / "README.md").is_file())
+        self.assertIn("Downloaded 1 project(s): app", "\n".join(out))
+
+    def test_dry_run_only_says_what_it_would_download(self):
+        paths, base = self.second_device_with_a_project_on_another()
+        out = []
+        run_setup(paths, remote=self.remote, base_dir=str(base), skip_private_check=True, projects=[],
+                  autostart=False, yes=False, out=out.append)
+        self.assertFalse((base / "app").exists())
+        self.assertIn("Would download 1 project(s)", "\n".join(out))
+
+    def test_a_failed_download_is_reported_without_stopping_setup(self):
+        from orca_sync.pathmap import Project
+        from orca_sync.sync import add_project
+        from tests.helpers import make_device
+        first = make_device(self.tmp, "first", self.remote)
+        add_project(first, Project("ghost", str(self.tmp / "no-such-repo.git")))
+        second_home = self.tmp / "second" / "claude"
+        second_home.mkdir(parents=True)
+        paths = Paths(second_home, self.tmp / "second" / "root", exchange_dir=self.tmp / "second" / "ex",
+                      codex_home=self.tmp / "second" / "codex")
+        out = []
+        code = run_setup(paths, remote=self.remote, base_dir=str(self.tmp / "second" / "projects"),
+                         skip_private_check=True, projects=[], autostart=False, yes=True, out=out.append)
+        self.assertEqual(code, 0)
+        self.assertIn("could not download ghost", "\n".join(out))
+
     def test_parse_project(self):
         self.assertEqual(parse_project("app=C:\\work\\app"), ("app", "C:\\work\\app"))
         for bad in ("noequals", "=x", "a b=x", "x="):
