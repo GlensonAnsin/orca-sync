@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -49,16 +50,27 @@ class Manifest:
 class Device:
     base_dir: str
     overrides: dict = field(default_factory=dict)
+    device_id: str = ""
+    max_age_days: int = 60
 
     @classmethod
     def load(cls, path: Path) -> "Device":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return cls(data["base_dir"], data.get("overrides", {}))
+        return cls(data["base_dir"], data.get("overrides", {}),
+                   data.get("device_id", ""), data.get("max_age_days", 60))
 
     def save(self, path: Path) -> None:
         Path(path).write_text(
-            json.dumps({"base_dir": self.base_dir, "overrides": self.overrides}, indent=2) + "\n",
+            json.dumps({"base_dir": self.base_dir, "overrides": self.overrides,
+                        "device_id": self.device_id, "max_age_days": self.max_age_days},
+                       indent=2) + "\n",
             encoding="utf-8")
+
+    def ensure_id(self) -> bool:
+        if self.device_id:
+            return False
+        self.device_id = uuid.uuid4().hex[:12]
+        return True
 
     def local_path(self, project: Project) -> str:
         return self.overrides.get(project.id) or os.path.join(self.base_dir, project.id)
