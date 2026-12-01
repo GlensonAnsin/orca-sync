@@ -1,7 +1,9 @@
 """Three-way file merge between ~/.claude (local) and the repo mirror."""
 import hashlib
 import json
+import os
 import shutil
+import stat
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -103,6 +105,12 @@ class Engine:
     def _copy(src: Path, dst: Path) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
+        shutil.copymode(src, dst)
+        # Files from Windows carry no executable bit; scripts with a shebang need one on POSIX.
+        if os.name == "posix":
+            with open(dst, "rb") as f:
+                if f.read(2) == b"#!":
+                    dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
     def run(self, dry_run: bool = False) -> Report:
         state = self._load_state()

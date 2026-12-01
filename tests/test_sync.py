@@ -1,3 +1,5 @@
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -76,6 +78,42 @@ class TwoDeviceTests(unittest.TestCase):
         self.assertEqual(rep.pushed, ["files/skills/a.md"])
         sync_once(self.b)
         self.assertFalse((self.b.claude_home / "skills/a.md").exists())
+
+
+    def test_line_endings_preserved_byte_for_byte(self):
+        cfg = self.tmp / "gitconfig"
+        cfg.write_text("[core]\n\tautocrlf = true\n", encoding="utf-8")
+        old = os.environ.get("GIT_CONFIG_GLOBAL")
+        os.environ["GIT_CONFIG_GLOBAL"] = str(cfg)
+        self.addCleanup(lambda: os.environ.pop("GIT_CONFIG_GLOBAL") if old is None
+                        else os.environ.__setitem__("GIT_CONFIG_GLOBAL", old))
+        c = make_device(self.tmp, "c", self.remote)
+        d = make_device(self.tmp, "d", self.remote)
+        lf, crlf = b"a\nb\n", b"a\r\nb\r\n"
+        (c.claude_home / "skills").mkdir()
+        (c.claude_home / "skills/lf.md").write_bytes(lf)
+        (c.claude_home / "skills/crlf.md").write_bytes(crlf)
+        sync_once(c)
+        sync_once(d)
+        self.assertEqual((d.claude_home / "skills/lf.md").read_bytes(), lf)
+        self.assertEqual((d.claude_home / "skills/crlf.md").read_bytes(), crlf)
+        rep = sync_once(d)
+        self.assertEqual((rep.pushed, rep.pulled, rep.conflicts), ([], [], []))
+
+    def test_gitattributes_disables_text_conversion(self):
+        sync_once(self.a)
+        attrs = (self.a.repo / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("* -text", attrs)
+
+    @unittest.skipIf(os.name == "nt", "executable bit is POSIX-only")
+    def test_shebang_script_becomes_executable(self):
+        script = self.a.claude_home / "skills/run.sh"
+        write(script, "#!/bin/sh\necho hi\n")
+        script.chmod(0o644)
+        sync_once(self.a)
+        sync_once(self.b)
+        mode = (self.b.claude_home / "skills/run.sh").stat().st_mode
+        self.assertTrue(mode & stat.S_IXUSR)
 
 
 if __name__ == "__main__":

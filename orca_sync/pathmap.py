@@ -1,6 +1,6 @@
 """Project identity: stable id <-> per-device local path <-> Claude's encoded folder."""
 import json
-import ntpath
+import os
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -61,20 +61,22 @@ class Device:
             encoding="utf-8")
 
     def local_path(self, project: Project) -> str:
-        return self.overrides.get(project.id) or ntpath.join(self.base_dir, project.id)
+        return self.overrides.get(project.id) or os.path.join(self.base_dir, project.id)
 
 
 class PathMapper:
     def __init__(self, manifest: Manifest, device: Device):
-        self._by_enc: dict[str, str] = {}
+        self._exact: dict[str, str] = {}
+        self._by_enc: dict[str, str] = {}  # lower-cased, for case-insensitive filesystems
         self._by_id: dict[str, str] = {}
         for pr in manifest.projects:
             enc = encode_path(device.local_path(pr))
+            self._exact[enc] = pr.id
             self._by_enc[enc.lower()] = pr.id
             self._by_id[pr.id] = enc
 
     def id_for_encoded(self, enc: str):
-        return self._by_enc.get(enc.lower())
+        return self._exact.get(enc) or self._by_enc.get(enc.lower())
 
     def encoded_for_id(self, pid: str):
         return self._by_id.get(pid)

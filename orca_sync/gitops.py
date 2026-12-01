@@ -16,11 +16,21 @@ def _git(repo, *args, check=True):
 
 def clone_or_init(remote: str, repo: Path, branch: str = "main") -> None:
     repo = Path(repo)
-    if (repo / ".git").exists():
-        return
-    repo.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "clone", remote, str(repo)], check=True, capture_output=True, text=True)
-    _git(repo, "checkout", "-B", branch)
+    if not (repo / ".git").exists():
+        repo.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "-c", "core.autocrlf=false", remote, str(repo)],
+                       check=True, capture_output=True, text=True)
+        _git(repo, "checkout", "-B", branch)
+    ensure_exact_bytes(repo)
+
+
+def ensure_exact_bytes(repo: Path) -> None:
+    """Store and restore files byte for byte: no CRLF/LF conversion on any OS."""
+    repo = Path(repo)
+    _git(repo, "config", "core.autocrlf", "false")
+    attrs = repo / ".gitattributes"
+    if not attrs.exists():
+        attrs.write_bytes(b"* -text\n")
 
 
 def fetch_reset(repo: Path, branch: str = "main") -> None:
