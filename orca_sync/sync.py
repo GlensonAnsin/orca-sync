@@ -16,12 +16,16 @@ class Paths:
     root: Path
     exchange_dir: Path | None = None
     agents: list = field(default_factory=list)
+    session_agents: tuple = ("claude",)
+    codex_home: Path | None = None
 
     def __post_init__(self):
         self.claude_home = Path(self.claude_home)
         self.root = Path(self.root)
         if self.exchange_dir is not None:
             self.exchange_dir = Path(self.exchange_dir)
+        if self.codex_home is not None:
+            self.codex_home = Path(self.codex_home)
 
     @property
     def repo(self) -> Path: return self.root / "repo"
@@ -35,6 +39,8 @@ class Paths:
     def manifest(self) -> Path: return self.repo / "projects.json"
     @property
     def exchange(self) -> Path: return self.exchange_dir or self.root / "exchange"
+    @property
+    def codex(self) -> Path: return self.codex_home or Path.home() / ".codex"
     @property
     def tmp_dir(self) -> Path: return self.root / "tmp"
     @property

@@ -1,7 +1,11 @@
 """Per-agent knowledge needed by the generic session exporter and importer."""
+import json
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .pathrewrite import PLACEHOLDER, normalise_path
 
 
 @dataclass
@@ -65,3 +69,71 @@ class ClaudeSessions:
         src = incoming.parent / old_sid
         if src.is_dir():
             shutil.copytree(src, dest.parent / new_sid, dirs_exist_ok=True)
+
+
+_UUID_TAIL = re.compile(
+    r"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.jsonl$")
+
+
+class CodexSessions:
+    """Codex CLI: ~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<uuid>.jsonl, project taken
+    from the working directory recorded inside the file."""
+    agent_id = "codex"
+    recursive = True
+
+    def __init__(self, codex_home, manifest, device):
+        self.home = Path(codex_home)
+        self.roots = {p.id: device.local_path(p) for p in manifest.projects}
+
+    def _project_for(self, cwd: str):
+        best, best_len = None, -1
+        for pid, root in self.roots.items():
+            if normalise_path(cwd, root).startswith(PLACEHOLDER) and len(root) > best_len:
+                best, best_len = pid, len(root)
+        return best
+
+    @staticmethod
+    def _first_cwd(path: Path):
+        with open(path, "rb") as f:
+            for i, line in enumerate(f):
+                if i >= 20:
+                    break
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                payload = obj.get("payload") if isinstance(obj, dict) else None
+                if isinstance(payload, dict) and isinstance(payload.get("cwd"), str):
+                    return payload["cwd"]
+        return None
+
+    def discover(self) -> Discovery:
+        out, unknown = Discovery(), set()
+        base = self.home / "sessions"
+        if not base.is_dir():
+            return out
+        for f in sorted(base.rglob("rollout-*.jsonl")):
+            m = _UUID_TAIL.search(f.name)
+            if not m:
+                continue
+            cwd = self._first_cwd(f)
+            pid = self._project_for(cwd) if cwd else None
+            if pid is None:
+                unknown.add(cwd or f.name)
+                continue
+            out.refs.append(SessionRef(f, f.relative_to(base).as_posix(), pid, m.group(1)))
+        out.unknown = sorted(unknown)
+        return out
+
+    def target(self, pid: str, rel: str) -> Path:
+        return self.home / "sessions" / rel
+
+    def sid_of(self, rel: str) -> str:
+        m = _UUID_TAIL.search(rel)
+        return m.group(1) if m else Path(rel).stem
+
+    def fork_rel(self, rel: str, old_sid: str, new_sid: str) -> str:
+        return rel.replace(old_sid, new_sid)
+
+    def copy_extra(self, incoming: Path, dest: Path, old_sid: str, new_sid: str) -> None:
+        return None
