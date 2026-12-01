@@ -324,6 +324,27 @@ def cmd_search(paths, a):
     print(f"{len(hits)} match(es)" + (" (limit reached)" if len(hits) >= a.limit else ""))
 
 
+@handler("encrypt")
+def cmd_encrypt(paths, a):
+    from . import crypto
+    if a.action == "init":
+        print(f"key created at {paths.identity_file}\npublic key: {crypto.init_key(paths)}\n"
+              "BACK UP THIS FILE: without it the encrypted repo cannot be read. Never put it in the sync repo.")
+    elif a.action == "import-key":
+        if not a.path:
+            raise RuntimeError("usage: encrypt import-key PATH")
+        crypto.import_key(paths, a.path, force=a.force)
+        print(f"key installed at {paths.identity_file}")
+    elif a.action == "enable":
+        for line in crypto.enable(paths, dry_run=not a.yes):
+            print(line)
+        if not a.yes:
+            print("Dry run only. Re-run with --yes to encrypt the repo contents (every other device then needs the key).")
+    else:
+        for line in crypto.status_lines(paths):
+            print(line)
+
+
 # <<handlers>>
 
 
@@ -434,6 +455,12 @@ def main(argv=None) -> int:
     p.add_argument("--since", type=int, help="only sessions modified in the last N days")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--context", type=int, default=80)
+
+    p = sub.add_parser("encrypt")
+    p.add_argument("action", choices=["init", "import-key", "enable", "status"])
+    p.add_argument("path", nargs="?")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--yes", action="store_true")
 
     # <<parsers>>
 

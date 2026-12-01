@@ -17,7 +17,10 @@ from .pathrewrite import PLACEHOLDER, localise_path, normalise_path
 def find_command():
     env = os.environ.get("ORCA_SYNC_OPENCODE")
     if env:
-        return shlex.split(env, posix=(os.name != "nt"))
+        parts = shlex.split(env, posix=(os.name != "nt"))
+        if os.name == "nt":                  # non-POSIX splitting keeps the surrounding quotes
+            parts = [p[1:-1] if len(p) >= 2 and p[0] == p[-1] == '"' else p for p in parts]
+        return parts
     exe = shutil.which("opencode")
     return [exe] if exe else None
 
