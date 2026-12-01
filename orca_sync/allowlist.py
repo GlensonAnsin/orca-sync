@@ -5,11 +5,15 @@ ALLOW_PREFIXES = ("skills/", "agents/", "commands/")
 ALLOW_FILES = {"CLAUDE.md", "keybindings.json"}
 DENY_PARTS = {".git", "node_modules", "__pycache__"}
 DENY_SUFFIXES = (".key", ".pem")
+# Managed by Claude itself and re-created on every device; syncing only causes conflicts.
+DENY_PREFIXES = ("skills/synced/",)
 _MEMORY_RE = re.compile(r"^projects/([^/]+)/memory/(.+)$")
 
 
 def _safe(rel: str) -> bool:
     if not rel or rel.startswith("/") or "\\" in rel or ":" in rel:
+        return False
+    if rel.startswith(DENY_PREFIXES):
         return False
     parts = rel.split("/")
     if any(p in ("", ".", "..") for p in parts):

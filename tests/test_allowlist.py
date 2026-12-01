@@ -14,7 +14,8 @@ class AllowlistTests(unittest.TestCase):
                     "skills/../.credentials.json", "/etc/passwd",
                     "skills/foo/secret.key", "skills/foo/credentials.txt",
                     "skills/foo/.git/config", "skills/foo/node_modules/x.js",
-                    "skills/a.pem", "skills\\foo.md"]:
+                    "skills/a.pem", "skills\\foo.md",
+                    "skills/synced/abc_def/docx/SKILL.md"]:
             self.assertFalse(allowlist.is_allowed(rel), rel)
 
     def test_memory_match(self):
