@@ -22,6 +22,18 @@ python -m orca_sync bootstrap
 ```
 Projects live under `--base-dir` (default `~\orca\projects`) unless `device.json` has an override.
 
+## Sessions (needs Syncthing)
+Sessions are synced device to device through a shared folder; nothing goes to the cloud.
+1. Install [Syncthing](https://syncthing.net/) on every device and add the devices to each other.
+2. Share the folder `~/.orca-sync/exchange` (send & receive) in Syncthing on every device.
+3. Register your projects on every device (`add-project`, then `sync`) so ids map to local paths.
+4. Run `python -m orca_sync doctor`, then `python -m orca_sync sessions-sync --dry-run`.
+5. Keep it running: `python -m orca_sync watch` (every 30 s; config every 10 min, `--no-config` to skip).
+
+Only the last 60 days of sessions are synced (`max_age_days` in `~/.orca-sync/device.json`).
+Only the `cwd` field of session lines is path-translated; paths inside message text stay as written.
+If two devices continue the same session, the other copy is imported as a separate forked session.
+
 ## Cross-OS notes
 - Project IDs and git URLs are shared; local clone locations are per device (`device.json`, never synced).
 - Files are stored byte for byte (`core.autocrlf=false`, `.gitattributes` with `* -text`).
