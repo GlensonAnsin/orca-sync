@@ -45,6 +45,14 @@ class Paths:
     def tmp_dir(self) -> Path: return self.root / "tmp"
     @property
     def import_state(self) -> Path: return self.root / "import_state.json"
+    @property
+    def lock_file(self) -> Path: return self.root / "watch.lock"
+    @property
+    def watch_log(self) -> Path: return self.root / "watch.log"
+    @property
+    def status_file(self) -> Path: return self.root / "status.json"
+    @property
+    def trash_dir(self) -> Path: return self.root / "trash"
 
 
 def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:

@@ -1,11 +1,11 @@
 import time
 
+from .lock import acquire_singleton
 from .sessions.run import sessions_sync
 from .sync import sync_once
 
 
-def run_watch(paths, interval=30, config_every=600, with_config=True, iterations=None,
-              sleep=time.sleep, log=print) -> None:
+def _loop(paths, interval, config_every, with_config, iterations, sleep, log) -> None:
     last_config = 0.0
     n = 0
     while iterations is None or n < iterations:
@@ -28,3 +28,12 @@ def run_watch(paths, interval=30, config_every=600, with_config=True, iterations
         n += 1
         if iterations is None or n < iterations:
             sleep(interval)
+
+
+def run_watch(paths, interval=30, config_every=600, with_config=True, iterations=None,
+              sleep=time.sleep, log=print, lock_path=None) -> None:
+    if lock_path is None:
+        _loop(paths, interval, config_every, with_config, iterations, sleep, log)
+        return
+    with acquire_singleton(lock_path):
+        _loop(paths, interval, config_every, with_config, iterations, sleep, log)
