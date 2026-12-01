@@ -52,17 +52,19 @@ class Device:
     overrides: dict = field(default_factory=dict)
     device_id: str = ""
     max_age_days: int = 60
+    notify: bool = True
 
     @classmethod
     def load(cls, path: Path) -> "Device":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(data["base_dir"], data.get("overrides", {}),
-                   data.get("device_id", ""), data.get("max_age_days", 60))
+                   data.get("device_id", ""), data.get("max_age_days", 60), data.get("notify", True))
 
     def save(self, path: Path) -> None:
         Path(path).write_text(
             json.dumps({"base_dir": self.base_dir, "overrides": self.overrides,
-                        "device_id": self.device_id, "max_age_days": self.max_age_days},
+                        "device_id": self.device_id, "max_age_days": self.max_age_days,
+                        "notify": self.notify},
                        indent=2) + "\n",
             encoding="utf-8")
 

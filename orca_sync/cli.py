@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from . import autostart as autostart_mod
+from . import notify
 from .agents.spec import load_specs
 from .doctor import run_doctor
 from .logfile import make_logger
@@ -99,7 +100,7 @@ def cmd_watch(paths, a):
     log("watching (Ctrl+C to stop)")
     try:
         run_watch(paths, interval=a.interval, config_every=a.config_every,
-                  with_config=not a.no_config, log=log, lock_path=paths.lock_file)
+                  with_config=not a.no_config, log=log, lock_path=paths.lock_file, notifier=notify.default_notifier)
     except KeyboardInterrupt:
         log("stopped")
 
@@ -225,6 +226,21 @@ def cmd_projects(paths, a):
     print(f"{len(chosen)} project(s) {'would be ' if a.dry_run else ''}registered")
 
 
+@handler("notify")
+def cmd_notify(paths, a):
+    from .pathmap import Device
+    if a.action == "test":
+        ok = notify.send("orca-sync", "Test notification")
+        print("notification sent" if ok else "could not send a notification on this system")
+        return 0 if ok else 1
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    dev = Device.load(paths.device)
+    dev.notify = a.action == "on"
+    dev.save(paths.device)
+    print(f"notifications {'on' if dev.notify else 'off'}")
+
+
 # <<handlers>>
 
 
@@ -299,6 +315,9 @@ def main(argv=None) -> int:
     p.add_argument("--all", action="store_true")
     p.add_argument("--only")
     p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("notify")
+    p.add_argument("action", choices=["on", "off", "test"])
 
     # <<parsers>>
 
