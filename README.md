@@ -88,7 +88,17 @@ Want conversations on the new device too? Continue with Guide 3.
 ### Guide 3: Sync conversations between devices
 Conversations travel device to device through [Syncthing](https://syncthing.net/), so they never touch the cloud.
 
-1. Install Syncthing on every device and add the devices to each other.
+1. Install Syncthing on every device, then open it and add the devices to each other (each device shows a Device ID
+   to paste into the other).
+
+   | System | Install command |
+   |---|---|
+   | Windows | `winget install Syncthing.Syncthing` |
+   | macOS | `brew install syncthing` |
+   | Linux | `sudo apt install syncthing` (Debian/Ubuntu) or `sudo dnf install syncthing` (Fedora) |
+
+   Start it with `syncthing` and open the page it prints (usually http://127.0.0.1:8384). On Windows,
+   `winget install Martchus.syncthingtray` adds a tray icon that starts it at login.
 2. Share the folder `~/.orca-sync/exchange` (send and receive) on every device.
 3. Make sure your projects are registered on every device (Guide 1 step 4 does this).
 4. Check the setup, then do a dry run:
