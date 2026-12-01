@@ -3,6 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .agents.spec import load_specs
 from .doctor import run_doctor
 from .pathmap import Project
 from .sessions.run import sessions_sync
@@ -23,7 +24,20 @@ def _print_report(rep, dry_run: bool) -> None:
     for key in rep.conflicts:
         print(f"  conflict (local kept, other version saved to conflicts dir): {key}")
     for key, why in rep.blocked:
-        print(f"  BLOCKED (looks like a secret: {', '.join(why)}): {key}")
+        print(f"  BLOCKED ({', '.join(why)}): {key}")
+
+
+def build_paths(a) -> Paths:
+    root = Path(a.root)
+    codex_home = Path(a.codex_home) if a.codex_home else Path.home() / ".codex"
+    specs = [s for s in load_specs(root / "agents.json") if s.home_path().is_dir()]
+    if a.session_agents:
+        session_agents = tuple(x.strip() for x in a.session_agents.split(",") if x.strip())
+    else:
+        session_agents = ("claude", "codex") if (codex_home / "sessions").is_dir() else ("claude",)
+    return Paths(Path(a.claude_home), root, Path(a.exchange) if a.exchange else None,
+                 agents=specs, session_agents=session_agents,
+                 codex_home=codex_home if a.codex_home else None)
 
 
 def main(argv=None) -> int:
@@ -31,6 +45,9 @@ def main(argv=None) -> int:
     ap.add_argument("--claude-home", default=str(Path.home() / ".claude"))
     ap.add_argument("--root", default=str(Path.home() / ".orca-sync"))
     ap.add_argument("--exchange", default=None)
+    ap.add_argument("--codex-home", default=None)
+    ap.add_argument("--session-agents", default=None,
+                    help="comma list, e.g. claude,codex (default: auto-detect)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("init")
@@ -58,10 +75,11 @@ def main(argv=None) -> int:
     p.add_argument("--no-config", action="store_true")
 
     sub.add_parser("doctor")
+    sub.add_parser("agents")
 
     a = ap.parse_args(argv)
-    paths = Paths(Path(a.claude_home), Path(a.root), Path(a.exchange) if a.exchange else None)
     try:
+        paths = build_paths(a)
         if a.cmd == "init":
             init_repo(paths, a.remote, a.base_dir, check_private=not a.skip_private_check)
             print(f"initialised {paths.root}")
@@ -89,6 +107,14 @@ def main(argv=None) -> int:
                           with_config=not a.no_config)
             except KeyboardInterrupt:
                 print("stopped")
+        elif a.cmd == "agents":
+            print("claude: built in (skills, agents, commands, CLAUDE.md, keybindings, memory)")
+            for spec in load_specs(paths.root / "agents.json"):
+                home = spec.home_path()
+                n = sum(1 for _ in spec.iter_rel_files())
+                state = f"{n} syncable file(s)" if home.is_dir() else "not installed"
+                print(f"{spec.id}: {home} -> {state}")
+            print("session sync enabled for: " + ", ".join(paths.session_agents))
         elif a.cmd == "doctor":
             ok = True
             for good, msg in run_doctor(paths):

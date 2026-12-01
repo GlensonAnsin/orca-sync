@@ -34,6 +34,23 @@ Only the last 60 days of sessions are synced (`max_age_days` in `~/.orca-sync/de
 Only the `cwd` field of session lines is path-translated; paths inside message text stay as written.
 If two devices continue the same session, the other copy is imported as a separate forked session.
 
+## Other AI agents
+`python -m orca_sync agents` lists the agents it knows and what it would sync. Built in: **Claude**
+(everything described above), **Codex** (`~/.codex`: skills, AGENTS.md, prompts, config.toml with the
+machine-specific `[projects.*]` tables kept local) and **OpenCode** (`~/.config/opencode`: settings and
+plugins). Credentials, SQLite databases, logs, caches and sandbox folders are never synced, for any agent.
+
+Add another agent in `~/.orca-sync/agents.json`:
+```json
+{"agents": {"myagent": {"home": "~/.myagent", "allow": ["AGENTS.md", "skills/**"], "deny": []}}}
+```
+**Codex sessions** sync like Claude's (same Syncthing exchange folder; `sessions-sync` and `watch` pick
+Codex up automatically when `~/.codex/sessions` exists). The project of a Codex session is taken from the
+working directory recorded in the file, so register the project (`add-project`) on every device first.
+Imported Codex sessions are plain files; whether Codex lists them without rescanning has to be checked on a
+real second device. OpenCode sessions are **not** synced (they live in a SQLite database that also holds
+credentials); see `docs/superpowers/notes/opencode-sessions.md`.
+
 ## Cross-OS notes
 - Project IDs and git URLs are shared; local clone locations are per device (`device.json`, never synced).
 - Files are stored byte for byte (`core.autocrlf=false`, `.gitattributes` with `* -text`).

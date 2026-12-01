@@ -65,6 +65,13 @@ class LoadSpecsTests(unittest.TestCase):
         ids = {s.id for s in load_specs(None)}
         self.assertEqual(ids, {"codex", "opencode"})
 
+    def test_opencode_skips_orca_managed_plugins(self):
+        oc = {s.id: s for s in load_specs(None)}["opencode"]
+        self.assertTrue(oc.matches("plugins/mine.js"))
+        self.assertTrue(oc.matches("opencode.jsonc"))
+        self.assertFalse(oc.matches("plugins/orca-opencode-status.js"))
+        self.assertFalse(oc.matches("plugins/orca-opencode-status-tui/tui.js"))
+
     def test_user_file_adds_and_overrides(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "agents.json"

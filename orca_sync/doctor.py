@@ -13,4 +13,7 @@ def run_doctor(paths) -> list[tuple[bool, str]]:
         checks.append((bool(load_device(paths).device_id), "device id set"))
     n = len(Manifest.load(paths.manifest).projects) if paths.manifest.is_file() else 0
     checks.append((n > 0, f"{n} project(s) registered (run `add-project`)"))
+    for spec in paths.agents:
+        checks.append((True, f"agent '{spec.id}' detected at {spec.home_path()}"))
+    checks.append((True, "session sync enabled for: " + ", ".join(paths.session_agents)))
     return checks
