@@ -6,7 +6,7 @@ from .sessions.run import sessions_sync
 from .sync import sync_once
 
 
-def _loop(paths, interval, config_every, with_config, iterations, sleep, log) -> None:
+def _loop(paths, interval, config_every, with_config, iterations, sleep, log, notifier=None) -> None:
     last_config = 0.0
     last_error = {"config": None, "sessions": None}
 
@@ -42,15 +42,20 @@ def _loop(paths, interval, config_every, with_config, iterations, sleep, log) ->
                     f"extended {len(imp.extended)}, forked {len(imp.forked)}")
         except Exception as e:
             failed("sessions", "session sync", e)
+        if notifier is not None:
+            try:
+                notifier(paths)
+            except Exception as e:
+                log(f"notification check failed: {e}")
         n += 1
         if iterations is None or n < iterations:
             sleep(interval)
 
 
 def run_watch(paths, interval=30, config_every=600, with_config=True, iterations=None,
-              sleep=time.sleep, log=print, lock_path=None) -> None:
+              sleep=time.sleep, log=print, lock_path=None, notifier=None) -> None:
     if lock_path is None:
-        _loop(paths, interval, config_every, with_config, iterations, sleep, log)
+        _loop(paths, interval, config_every, with_config, iterations, sleep, log, notifier)
         return
     with acquire_singleton(lock_path):
-        _loop(paths, interval, config_every, with_config, iterations, sleep, log)
+        _loop(paths, interval, config_every, with_config, iterations, sleep, log, notifier)

@@ -21,6 +21,15 @@ def watch_args(root, claude_home, exchange_dir, codex_home, log_file) -> list:
     return args + ["watch", "--log-file", str(log_file)]
 
 
+def cli_args(root, claude_home, exchange_dir, codex_home, tail) -> list:
+    args = ["-m", "orca_sync", "--root", str(root), "--claude-home", str(claude_home)]
+    if exchange_dir:
+        args += ["--exchange", str(exchange_dir)]
+    if codex_home:
+        args += ["--codex-home", str(codex_home)]
+    return args + list(tail)
+
+
 def package_dir() -> Path:
     """Folder that contains the orca_sync package; launchers start there so `-m orca_sync` resolves."""
     return Path(__file__).resolve().parent.parent

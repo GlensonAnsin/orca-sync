@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from . import autostart as autostart_mod
+from . import notify
 from .agents.spec import load_specs
 from .doctor import run_doctor
 from .logfile import make_logger
@@ -99,7 +100,7 @@ def cmd_watch(paths, a):
     log("watching (Ctrl+C to stop)")
     try:
         run_watch(paths, interval=a.interval, config_every=a.config_every,
-                  with_config=not a.no_config, log=log, lock_path=paths.lock_file)
+                  with_config=not a.no_config, log=log, lock_path=paths.lock_file, notifier=notify.default_notifier)
     except KeyboardInterrupt:
         log("stopped")
 
@@ -143,7 +144,7 @@ def cmd_autostart(paths, a):
 def cmd_setup(paths, a):
     return run_setup(paths, remote=a.remote or "", projects=a.project or [], base_dir=a.base_dir,
                      skip_private_check=a.skip_private_check, autostart=not a.no_autostart,
-                     yes=a.yes, install_autostart=_install_autostart)
+                     yes=a.yes, auto_projects=a.auto_projects, install_autostart=_install_autostart)
 
 
 @handler("status")
@@ -197,6 +198,86 @@ def cmd_trash(paths, a):
         print(f"removed {trash.purge(paths, a.older_than)} file(s)")
 
 
+@handler("projects")
+def cmd_projects(paths, a):
+    from .pathmap import Device, Manifest, Project
+    from .projects_discover import discover, format_candidates
+    from .sync import add_projects
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    cands = discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
+    if a.action == "discover":
+        for line in format_candidates(cands):
+            print(line)
+        print(f"{len(cands)} candidate(s), {sum(1 for c in cands if not c.registered)} not registered")
+        return
+    if not a.all and not a.only:
+        raise RuntimeError("pass --all or --only ID[,ID]")
+    wanted = None if a.all else {x.strip() for x in a.only.split(",") if x.strip()}
+    if wanted:
+        unknown = wanted - {c.id for c in cands}
+        if unknown:
+            raise RuntimeError("unknown candidate id(s): " + ", ".join(sorted(unknown)))
+    chosen = [c for c in cands if not c.registered and (wanted is None or c.id in wanted)]
+    for line in format_candidates(chosen):
+        print(("would add: " if a.dry_run else "adding:    ") + line)
+    if chosen and not a.dry_run:
+        add_projects(paths, [(Project(c.id, c.remote), c.path) for c in chosen])
+    print(f"{len(chosen)} project(s) {'would be ' if a.dry_run else ''}registered")
+
+
+@handler("notify")
+def cmd_notify(paths, a):
+    from .pathmap import Device
+    if a.action == "test":
+        ok = notify.send("orca-sync", "Test notification")
+        print("notification sent" if ok else "could not send a notification on this system")
+        return 0 if ok else 1
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    dev = Device.load(paths.device)
+    dev.notify = a.action == "on"
+    dev.save(paths.device)
+    print(f"notifications {'on' if dev.notify else 'off'}")
+
+
+@handler("health")
+def cmd_health(paths, a):
+    import time
+    from . import health
+    from .lock import acquire_singleton
+
+    def once():
+        checks = health.run_health(paths)
+        for line in health.format_checks(checks):
+            print(line)
+        if a.notify:
+            health.notify_if_needed(paths, checks)
+        return health.overall(checks)
+
+    if not a.loop:
+        return once()
+    with acquire_singleton(paths.root / "health.lock"):
+        while True:
+            once()
+            time.sleep(a.every)
+
+
+@handler("health-task")
+def cmd_health_task(paths, a):
+    from . import scheduler
+    plan = scheduler.make_plan_for_paths(paths)
+    if a.action == "install":
+        how = scheduler.install(plan)
+        print("hourly health check scheduled" if how == "scheduled"
+              else "the OS scheduler refused a non-admin task; installed a hidden startup loop instead")
+    elif a.action == "uninstall":
+        print("removed" if scheduler.uninstall(plan) else "not installed")
+    else:
+        st = scheduler.status(plan)
+        print(f"health task: {'installed (' + st['via'] + ')' if st['installed'] else 'not installed'}")
+
+
 # <<handlers>>
 
 
@@ -248,6 +329,7 @@ def main(argv=None) -> int:
     p.add_argument("--base-dir", default=str(Path.home() / "orca" / "projects"))
     p.add_argument("--skip-private-check", action="store_true")
     p.add_argument("--no-autostart", action="store_true")
+    p.add_argument("--auto-projects", action="store_true")
     p.add_argument("--yes", action="store_true")
 
     p = sub.add_parser("status")
@@ -264,6 +346,23 @@ def main(argv=None) -> int:
     p.add_argument("key", nargs="?")
     p.add_argument("--at")
     p.add_argument("--older-than", type=int, dest="older_than")
+
+    p = sub.add_parser("projects")
+    p.add_argument("action", choices=["discover", "add"])
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--only")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("notify")
+    p.add_argument("action", choices=["on", "off", "test"])
+
+    p = sub.add_parser("health")
+    p.add_argument("--notify", action="store_true")
+    p.add_argument("--loop", action="store_true")
+    p.add_argument("--every", type=int, default=3600)
+
+    p = sub.add_parser("health-task")
+    p.add_argument("action", choices=["install", "uninstall", "status"])
 
     # <<parsers>>
 

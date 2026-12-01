@@ -23,7 +23,7 @@ class SetupTests(unittest.TestCase):
         self.home = self.tmp / "claude"
         self.root = self.tmp / "root"
         self.home.mkdir()
-        self.paths = Paths(self.home, self.root, exchange_dir=self.tmp / "ex")
+        self.paths = Paths(self.home, self.root, exchange_dir=self.tmp / "ex", codex_home=self.tmp / "codex")
         self.proj = self.tmp / "work" / "app"
         self.proj.mkdir(parents=True)
         self.out = []
@@ -70,6 +70,14 @@ class SetupTests(unittest.TestCase):
         self.out.clear()
         self.assertEqual(self.run_it(remote="", projects=[]), 0)
         self.assertIn("Already initialised.", "\n".join(self.out))
+
+    def test_auto_projects_registers_discovered_folders(self):
+        import json
+        (self.home.parent / ".claude.json").write_text(
+            json.dumps({"projects": {str(self.proj): {}}}), encoding="utf-8")
+        self.run_it(projects=[], auto_projects=True)
+        self.assertEqual([p.id for p in Manifest.load(self.paths.manifest).projects], ["app"])
+        self.assertIn("Registered 1 discovered project(s).", "\n".join(self.out))
 
     def test_parse_project(self):
         self.assertEqual(parse_project("app=C:\\work\\app"), ("app", "C:\\work\\app"))
