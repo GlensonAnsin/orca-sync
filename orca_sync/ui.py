@@ -126,7 +126,6 @@ def _box_chars():
 def box(lines, title: str = "", tone=("ocean",)) -> list:
     tl, tr, bl, br, h, v = _box_chars()
     inner = max([vlen(l) for l in lines] + [vlen(title) + 2, 30])
-    inner = min(inner, width() - 6)
     head = f" {title} " if title else ""
     out = [_edge(tl, head, h, inner + 2 - len(head), tr, tone)]
     for l in lines:

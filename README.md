@@ -17,67 +17,171 @@
 
 ---
 
-## Contents
-[What it does](#what-it-does) · [Quick start](#quick-start) · [Sessions](#sessions-needs-syncthing) ·
-[Other agents](#other-ai-agents) · [Everyday use](#everyday-use) · [Safety](#safety-nets) ·
-[Extras](#extras) · [Encryption](#encrypting-the-sync-repo) · [Command cheat sheet](#command-cheat-sheet) ·
-[Cross-OS notes](#cross-os-notes)
+## The short version
 
-## What it does
+**Set it up once. After that it runs by itself.** There are a lot of commands in this tool, but you only ever need
+four of them. The rest are optional extras and repair tools.
+
+| You want to… | Run |
+|---|---|
+| Set this device up (once) | `python -m orca_sync setup --remote <your-repo-url> --auto-projects --yes` |
+| Know if everything is fine | `python -m orca_sync status` |
+| Sync right now (it also happens automatically) | `python -m orca_sync sync` |
+| Find an old conversation | `python -m orca_sync search "some words"` |
+
+Not sure what to do next? Run `python -m orca_sync` with nothing after it. It looks at this device and tells you.
+
+<p align="center"><img src="assets/shot-welcome.png" alt="Running orca_sync with no command on a new device shows the two setup steps" width="760"></p>
+
+<p align="center"><img src="assets/shot-home.png" alt="On a set-up device it shows the only commands you need" width="760"></p>
+
+> Run commands from the `orca-sync` folder (that is where `python -m orca_sync` works).
+
+## Contents
+[Guides](#guides) · [What is synced](#what-is-synced) · [Safety](#safety-nets) · [All commands](#all-commands) ·
+[Encryption](#guide-8-encrypt-the-settings-repo-optional) · [Cross-OS notes](#cross-os-notes)
+
+---
+
+## Guides
+
+### Guide 1: Set up your first device
+You need Python 3.12+, Git, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in.
+
+1. **Make a private repo** to hold your settings. It must be private; orca-sync refuses to use a public one.
+   ```
+   gh repo create orca-sync-config --private
+   ```
+2. **Get orca-sync** and open a terminal in its folder.
+   ```
+   git clone https://github.com/GlensonAnsin/orca-sync
+   cd orca-sync
+   ```
+3. **Preview the setup.** Without `--yes` it changes nothing and shows what would happen.
+   ```
+   python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --auto-projects
+   ```
+4. **Do it.** Add `--yes`. This syncs your settings, registers the projects your agents already know, and installs
+   autostart so syncing continues in the background.
+   ```
+   python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --auto-projects --yes
+   ```
+5. **Check.** `python -m orca_sync status` should say everything is in order.
+
+<p align="center"><img src="assets/cli-preview.png" alt="status and sync output" width="760"></p>
+
+### Guide 2: Add another device
+This is the whole point: the new computer picks up everything from the first.
+
+1. Install Python, Git and Orca, and clone orca-sync (step 2 above).
+2. Connect it to the same private repo and let it download everything:
+   ```
+   python -m orca_sync init --remote https://github.com/<you>/orca-sync-config.git
+   python -m orca_sync bootstrap
+   ```
+   `bootstrap` syncs your settings and clones any project that is missing. Projects go under `~\orca\projects`
+   unless `device.json` says otherwise.
+3. Turn on background syncing: `python -m orca_sync autostart install`.
+
+Want conversations on the new device too? Continue with Guide 3.
+
+### Guide 3: Sync conversations between devices
+Conversations travel device to device through [Syncthing](https://syncthing.net/), so they never touch the cloud.
+
+1. Install Syncthing on every device and add the devices to each other.
+2. Share the folder `~/.orca-sync/exchange` (send and receive) on every device.
+3. Make sure your projects are registered on every device (Guide 1 step 4 does this).
+4. Check the setup, then do a dry run:
+   ```
+   python -m orca_sync doctor
+   python -m orca_sync sessions-sync --dry-run
+   ```
+5. Leave it to the background watcher (`autostart install`), or run `python -m orca_sync watch` in a terminal.
+
+<p align="center"><img src="assets/shot-health.png" alt="health and sessions-sync output" width="760"></p>
+
+<details>
+<summary>How conversation sync behaves</summary>
+
+- Only the last 60 days are synced (`max_age_days` in `~/.orca-sync/device.json`).
+- Only the `cwd` field is translated between machines; paths inside message text stay as written.
+- If two devices continue the same conversation, the other copy is imported as a separate **forked** session.
+- A conversation still being written (quiet for less than 30 s) is skipped until the next pass.
+- Sessions are never deleted by sync.
+</details>
+
+### Guide 4: Undo a mistake
+Nothing is lost silently. Pick the one that matches what happened:
+
+| What happened | What to do |
+|---|---|
+| Two devices changed the same file | Yours won. The other version is saved: `conflicts list`, then `conflicts diff KEY` or `conflicts restore KEY` |
+| A file vanished after a sync on another device | It is in the trash for 30 days: `trash list`, then `trash restore KEY` |
+| You want last week's settings back | `restore --at 2026-11-24 --all --dry-run` to preview, then without `--dry-run` |
+| You want one file from the past | `restore --at <commit-or-date> --key files/skills/x.md` |
+| You are about to try something risky | `backups snapshot before-cleanup` first (a named, pushed marker) |
+
+Restore saves your current file to `~/.orca-sync/restore-backups/<time>/` first, never deletes anything, and the next
+sync publishes the restored files. All commands are `python -m orca_sync <command>`.
+
+### Guide 5: Find an old conversation
+```
+python -m orca_sync search "rotate the key" --since 30
+```
+It searches the message text on this device **and** on every other device's exchange folder, and tells you which
+devices hold each conversation. Everything stays local. Useful flags: `--regex`, `--agent claude|codex`,
+`--project ID`, `--limit N`.
+
+<p align="center"><img src="assets/shot-search.png" alt="search results and backups list" width="760"></p>
+
+### Guide 6: Keep an eye on it
+You normally do not need to. If you want to:
+
+- **Background alerts:** `notify on` shows a desktop notification when something needs you (conflict copy, a blocked
+  secret, a forked conversation, a sync error). `notify test` shows one now.
+- **Health check:** `health` checks the watcher, last syncs, other devices, the git remote and the exchange folder.
+  `health-task install` runs it every hour with no admin rights, so even a dead watcher gets noticed.
+- **Look:** `status` is the one-screen summary.
+
+### Guide 7: Choose which projects and agents sync
+**Register projects.** `projects discover` lists folders your agents already know (read-only). `projects add --all`
+registers them in one commit; `--only web-app,api` picks some; `--dry-run` previews.
+
+<p align="center"><img src="assets/shot-projects.png" alt="projects discover and doctor output" width="760"></p>
+
+**Limit a device ("work" and "personal").** Tag a project with `add-project web-app --profile work`, then on a device
+run `profile set work`. That device takes only matching (and untagged) projects. `profile show` lists what is active.
+Global settings are unaffected.
+
+**Other agents.** `agents` lists what is synced. Add your own in `~/.orca-sync/agents.json`:
+```json
+{"agents": {"myagent": {"home": "~/.myagent", "allow": ["AGENTS.md", "skills/**"], "deny": []}}}
+```
+
+### Guide 8: Encrypt the settings repo (optional)
+Uses the [`age`](https://github.com/FiloSottile/age) tool (`winget install FiloSottile.age`, `brew install age`,
+`apt install age`).
+
+1. `python -m orca_sync encrypt init` creates your key at `~/.orca-sync/age-key.txt` (never synced).
+2. **Back that file up.** Losing it means losing the repo contents.
+3. `python -m orca_sync encrypt enable` previews; `encrypt enable --yes` encrypts file contents.
+4. On every other device, copy the key over and run `encrypt import-key PATH` before its next sync.
+
+> [!WARNING]
+> A device without the key refuses to sync; it never falls back to plaintext. File names and `projects.json` stay
+> readable, and git history keeps any plaintext from before you enabled it (use a fresh repo if that matters).
+> Encryption has been tested with a stand-in program; try it with the real `age` on a throwaway repo first.
+
+---
+
+## What is synced
 
 | | Synced | How |
 |---|---|---|
 | 🧰 **Config** | Claude skills, agents, commands, `CLAUDE.md`, keybindings; Codex and OpenCode settings | A **private** GitHub repo, merged three ways |
 | 🧠 **Memory** | Per-project Claude memory | Same repo, mapped to each device's local paths |
 | 📁 **Projects** | The project list and where each one lives | Project IDs and git URLs are shared; paths stay per device |
-| 💬 **Sessions** | Claude, Codex and OpenCode conversations | Device to device through [Syncthing](https://syncthing.net/); nothing goes to the cloud |
-
-It is a small Python 3.12 tool with **no dependencies** and runs the same on Windows, macOS and Linux.
-Orca's own settings are left to Orca's cloud-linked profile.
-
-## Quick start
-
-> **First device**
-> ```
-> gh repo create orca-sync-config --private
-> python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --auto-projects --yes
-> ```
-> `setup` is a dry run until you pass `--yes`. `--auto-projects` registers the projects your agents already know.
-
-> **Every other device**
-> ```
-> git clone https://github.com/GlensonAnsin/orca-sync && cd orca-sync
-> python -m orca_sync init --remote https://github.com/<you>/orca-sync-config.git
-> python -m orca_sync bootstrap
-> ```
-> `bootstrap` syncs your config and clones any project that is missing. Projects live under `--base-dir`
-> (default `~\orca\projects`) unless `device.json` has an override.
-
-Prefer the long way? `init`, `add-project myapp --path <folder>`, `sync --dry-run`, `sync`.
-
-## Sessions (needs Syncthing)
-
-Sessions travel device to device through a shared folder, so conversations never touch the cloud.
-
-1. Install [Syncthing](https://syncthing.net/) on every device and add the devices to each other.
-2. Share the folder `~/.orca-sync/exchange` (send & receive) on every device.
-3. Register your projects on every device so IDs map to local paths.
-4. Run `python -m orca_sync doctor`, then `python -m orca_sync sessions-sync --dry-run`.
-5. Keep it running with `python -m orca_sync watch` (every 30 s; config every 10 min), or install autostart.
-
-<details>
-<summary>How sessions behave</summary>
-
-- Only the last 60 days are synced (`max_age_days` in `~/.orca-sync/device.json`).
-- Only the `cwd` field of session lines is path-translated; paths inside message text stay as written.
-- If two devices continue the same session, the other copy is imported as a separate **forked** session.
-- A session still being written (quiet for less than 30 s) is skipped until the next pass.
-- Sessions are never deleted by sync.
-</details>
-
-## Other AI agents
-
-`python -m orca_sync agents` lists what it knows and what it would sync.
+| 💬 **Sessions** | Claude, Codex and OpenCode conversations | Device to device through Syncthing; nothing goes to the cloud |
 
 | Agent | Config | Sessions |
 |---|---|---|
@@ -86,123 +190,82 @@ Sessions travel device to device through a shared folder, so conversations never
 | **OpenCode** | `~/.config/opencode`: settings and plugins | ✅ **create-only**: copied once through OpenCode's own `session export` / `import`; later edits are not propagated |
 
 Credentials, SQLite databases, logs, caches and sandbox folders are **never** synced, for any agent. OpenCode's
-database is never opened. Set `ORCA_SYNC_OPENCODE` to point at a specific `opencode` binary.
-
-Add another agent in `~/.orca-sync/agents.json`:
-```json
-{"agents": {"myagent": {"home": "~/.myagent", "allow": ["AGENTS.md", "skills/**"], "deny": []}}}
-```
-A Codex session's project comes from the working directory recorded in the file, so register the project on every
-device first. Whether Codex lists imported sessions without a rescan still has to be checked on a real second
-device. Details: `docs/superpowers/notes/opencode-sessions.md`.
-
-## Everyday use
-
-### Setup, autostart and status
-```
-python -m orca_sync autostart status|install|uninstall
-python -m orca_sync status [--check]
-```
-Autostart needs no admin rights: a hidden launcher in the Windows Startup folder, a LaunchAgent on macOS, a systemd
-user unit (or XDG autostart) on Linux. The watcher holds a lock so only one copy runs, and logs to
-`~/.orca-sync/watch.log`.
-
-### A readable terminal
-In a real terminal the commands use colour, boxes and symbols: `status`, `sync`, `sessions-sync`, `health`, `doctor`,
-`projects discover`, `backups list`, `conflicts list`, `trash list` and `search`. Long steps show a spinner.
-
-<p align="center"><img src="assets/cli-preview.png" alt="orca-sync terminal output: status, sync and health" width="720"></p>
-
-When output goes to a pipe or file, or `NO_COLOR` is set, you get the plain text exactly as before, so scripts keep
-working. `ORCA_SYNC_COLOR=always|never` overrides the detection. Without UTF-8 support it falls back to ASCII symbols.
-
-### Finding and registering projects
-`projects discover` lists folders your agents already know (Claude's `.claude.json`, Codex's `config.toml` and
-session working directories) and changes nothing. `projects add --all` (or `--only ID,ID`, with `--dry-run`)
-registers them in **one** commit. Git remotes are detected with credentials stripped.
-
-### Notifications and health
-- `notify on|off|test`: the watcher shows an OS toast (Windows, macOS, Linux `notify-send`) when something new needs
-  attention: conflict copies, blocked secrets, forked sessions, sync errors. Each is announced once.
-- `health [--notify]` checks the watcher, last sync times, other devices, the git remote, the exchange folder and open
-  conflicts. Exit code 0 ok, 1 warning, 2 failing. `health-task install|uninstall|status` runs it hourly with no
-  admin rights (Task Scheduler / LaunchAgent / systemd timer), so a dead watcher is still noticed.
+database is never opened. Set `ORCA_SYNC_OPENCODE` to use a specific `opencode` binary. A Codex session's project comes
+from the working directory recorded in the file, so register the project on every device first. Whether Codex lists
+imported sessions without a rescan still has to be checked on a real second device. Details:
+`docs/superpowers/notes/opencode-sessions.md`.
 
 ## Safety nets
+- **Your local version always wins** a conflict; the other version is saved under `~/.orca-sync/conflicts/<time>/`.
+- **Edits beat deletions.** Files deleted by another device go to `~/.orca-sync/trash` (kept 30 days).
+- **Nothing is deleted** if an agent's folder is missing, and more than `max(10, 20% of tracked files)` deletions in
+  one run are blocked unless you pass `sync --allow-mass-delete`.
+- **Secrets are scanned.** Only an allowlist is synced, credentials and keys are never included, and a secret scan
+  blocks pushes.
+- **Sessions are never deleted** by sync; only config files follow deletions.
+- **The settings repo is a full history**, so you can always go back (Guide 4).
 
-### Conflicts, deletions and trash
-- When both devices change the same file, **your local version wins**; the other version is saved under
-  `~/.orca-sync/conflicts/<time>/...`. Review with `conflicts list|diff KEY|restore KEY|clear`.
-- Deleting a file on one device deletes it on the others, with safeguards: an edit always beats a deletion, files
-  deleted by another device go to `~/.orca-sync/trash` (kept 30 days; `trash list|restore KEY|purge`), nothing is
-  deleted if an agent's folder is missing, and more than `max(10, 20% of tracked files)` deletions in one run are
-  blocked unless you pass `sync --allow-mass-delete`.
+## All commands
 
-### Backups and restore
-The sync repo is a full history.
-```
-python -m orca_sync backups list
-python -m orca_sync backups snapshot before-cleanup        # a pushed tag
-python -m orca_sync restore --at 2026-11-30 --all --dry-run
-python -m orca_sync restore --at <commit|tag|date> --key files/skills/x.md
-```
-Restore first saves your current file under `~/.orca-sync/restore-backups/<time>/`, never deletes anything, and the
-next sync publishes the restored files.
+Everything is `python -m orca_sync <command>`. Run it with no command for a "start here" screen, or `--help` for the
+grouped list.
 
-## Extras
+<details open>
+<summary><b>Start here</b></summary>
 
-### Profiles ("work" and "personal")
-`add-project myapp --profile work` tags a project and `profile set work` makes a device take only matching (or
-untagged) projects. Global config is unaffected. `profile show` lists what is active.
-
-### Searching sessions
-```
-python -m orca_sync search "rotate the key" --since 30 --agent claude
-```
-Searches message text in this device's sessions **and** every other device's exchange folder, listing which devices
-hold each session. Everything stays local. Flags: `--regex`, `--agent claude|codex`, `--project ID`, `--since DAYS`,
-`--limit N`. A search with no match across ~460 MB of sessions took about 16 seconds; one with hits returns in under a
-second.
-
-## Encrypting the sync repo
-
-Optional, using the [`age`](https://github.com/FiloSottile/age) tool (`winget install FiloSottile.age`,
-`brew install age`, `apt install age`).
-
-```
-python -m orca_sync encrypt init          # create the key (never synced)
-python -m orca_sync encrypt enable        # dry run
-python -m orca_sync encrypt enable --yes  # encrypt file contents in the repo
-python -m orca_sync encrypt import-key PATH   # on every other device, before its next sync
-python -m orca_sync encrypt status
-```
-
-> [!WARNING]
-> **Back up `~/.orca-sync/age-key.txt`.** Losing it means losing the encrypted repo contents. A device without the
-> key refuses to sync; it never falls back to plaintext.
-
-- File **contents** are encrypted. File names and `projects.json` stay readable.
-- Git history keeps any plaintext from before you enabled it; use a fresh repo if that matters.
-- Encryption has been exercised with a stand-in program in tests; try it with the real `age` binary on a throwaway
-  repo before relying on it.
-
-## Command cheat sheet
-
-| I want to… | Run |
+| Command | What it does |
 |---|---|
-| Set up this device | `setup --remote URL [--auto-projects] [--yes]` |
-| Sync config now | `sync [--dry-run]` |
-| Sync sessions now | `sessions-sync [--dry-run]` |
-| Keep it syncing | `watch` or `autostart install` |
-| See what is happening | `status [--check]`, `health` |
-| Register projects | `projects discover`, `projects add --all` |
-| Undo something | `restore --at …`, `conflicts restore KEY`, `trash restore KEY` |
-| Find an old conversation | `search "text"` |
-| Limit a device to some projects | `profile set work` |
-| Get toasts for problems | `notify on` |
-| Encrypt the repo | `encrypt init`, `encrypt enable --yes` |
+| *(none)* | Shows the next step for this device |
+| `setup --remote URL [--auto-projects] [--yes]` | Sets up this device. A dry run until `--yes` |
+| `status [--check]` | One-screen summary; `--check` adds what a sync would do |
+| `sync [--dry-run] [--allow-mass-delete]` | Syncs your settings now |
+| `search TEXT [--regex] [--agent] [--project] [--since DAYS] [--limit N]` | Searches conversations on all devices |
+</details>
 
-All commands are run as `python -m orca_sync <command>` from this folder.
+<details>
+<summary><b>When something goes wrong</b></summary>
+
+| Command | What it does |
+|---|---|
+| `conflicts list \| diff KEY \| restore KEY \| clear` | Reviews saved conflict copies |
+| `trash list \| restore KEY \| purge` | Recovers files deleted by another device |
+| `backups list \| snapshot [NAME]` | Shows history; tags a snapshot |
+| `restore --at COMMIT\|TAG\|DATE (--key KEY \| --all) [--dry-run]` | Brings an old version back |
+| `doctor` | Checks that everything is set up |
+| `health [--notify]` | Checks that syncing is actually happening (exit 0/1/2) |
+</details>
+
+<details>
+<summary><b>Optional extras</b></summary>
+
+| Command | What it does |
+|---|---|
+| `projects discover \| add --all \| add --only ID,ID` | Finds and registers your projects |
+| `profile show \| set NAME...` | Limits a device to some projects |
+| `encrypt init \| enable [--yes] \| import-key PATH \| status` | Encrypts the settings repo |
+| `notify on \| off \| test` | Desktop alerts |
+| `health-task install \| uninstall \| status` | Hourly health check |
+| `autostart install \| uninstall \| status` | Starts syncing at login |
+| `agents` | Lists the AI agents and what is synced |
+</details>
+
+<details>
+<summary><b>Plumbing (you rarely need these)</b></summary>
+
+| Command | What it does |
+|---|---|
+| `init --remote URL` | Connects a device to the settings repo (`setup` does this for you) |
+| `add-project ID [--path] [--remote] [--profile]` | Registers one project |
+| `bootstrap` | Syncs, then clones projects that are missing on this device |
+| `sessions-sync [--dry-run]` | Syncs conversations now |
+| `watch [--no-config]` | The background loop (autostart runs this) |
+</details>
+
+### A readable terminal
+In a real terminal the commands use colour, boxes and symbols, and long steps show a spinner. When output goes to a
+pipe or file, or `NO_COLOR` is set, you get plain text, so scripts keep working. `ORCA_SYNC_COLOR=always|never`
+overrides the detection; without UTF-8 support it falls back to ASCII symbols. Regenerate the screenshots in this
+file with `python tools/render_screenshots.py`.
 
 ## Cross-OS notes
 - Project IDs and git URLs are shared; local clone locations are per device (`device.json`, never synced).
@@ -210,11 +273,6 @@ All commands are run as `python -m orca_sync <command>` from this folder.
 - Scripts starting with `#!` are made executable when synced onto macOS/Linux.
 - Skills or hooks that hard-code Windows paths or PowerShell commands will not work on other systems; sync cannot
   fix that.
-- Tested in CI on Windows, Ubuntu and macOS (`.github/workflows/test.yml`).
-
-## Notes
-- Only an allowlist is synced; credentials and keys are never included, and a secret scan blocks pushes.
-- Sessions are never deleted by sync; only config files follow deletions (see above).
-- Tests: `python -m unittest discover -s tests -v`
+- Tested in CI on Windows, Ubuntu and macOS (`.github/workflows/test.yml`). Tests: `python -m unittest discover -s tests -v`
 
 <p align="center"><sub>Built for people who use more than one computer. 🐋</sub></p>

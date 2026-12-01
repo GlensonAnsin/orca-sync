@@ -39,6 +39,40 @@ def _print_report(rep, dry_run: bool) -> None:
         print(f"  BLOCKED ({', '.join(why)}): {key}")
 
 
+HELP_EPILOG = """start here
+  (no command)          show the next step for this device
+  setup                 set this device up (dry run until --yes)
+  status                is everything fine?
+  sync                  sync config now
+  search TEXT           find an old conversation on any device
+
+when something goes wrong
+  conflicts, trash      review saved copies and recover deleted files
+  backups, restore      look at history and bring an old version back
+  doctor, health        check that everything is set up and working
+
+optional extras
+  projects              find and register your projects
+  profile               limit a device to some projects (work / personal)
+  encrypt               encrypt the settings repo with age
+  notify, health-task   desktop alerts and an hourly check
+  autostart             start syncing at login
+  agents                see which AI agents are synced
+
+plumbing (you rarely need these)
+  init, add-project, bootstrap, sessions-sync, watch
+"""
+
+
+def cmd_home(paths) -> int:
+    from . import status
+    info = None
+    if paths.device.is_file():
+        info = status.build_status(paths)
+    print("\n".join(views.home_view(info)))
+    return 0
+
+
 def build_paths(a) -> Paths:
     root = Path(a.root)
     codex_home = Path(a.codex_home) if a.codex_home else Path.home() / ".codex"
@@ -389,14 +423,17 @@ def cmd_encrypt(paths, a):
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="orca_sync")
+    ap = argparse.ArgumentParser(
+        prog="orca_sync", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Keep your projects, AI-agent settings, memory and sessions in step across devices.",
+        epilog=HELP_EPILOG)
     ap.add_argument("--claude-home", default=str(Path.home() / ".claude"))
     ap.add_argument("--root", default=str(Path.home() / ".orca-sync"))
     ap.add_argument("--exchange", default=None)
     ap.add_argument("--codex-home", default=None)
     ap.add_argument("--session-agents", default=None,
                     help="comma list, e.g. claude,codex (default: auto-detect)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd", metavar="command")
 
     p = sub.add_parser("init")
     p.add_argument("--remote", required=True)
@@ -507,6 +544,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         paths = build_paths(a)
+        if a.cmd is None:
+            return cmd_home(paths)
         return HANDLERS[a.cmd](paths, a) or 0
     except (RuntimeError, subprocess.CalledProcessError) as e:
         print(views.error(str(e)) if ui.rich(sys.stderr) else f"error: {e}", file=sys.stderr)
