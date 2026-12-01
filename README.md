@@ -77,6 +77,26 @@ Nothing is deleted silently. Your local version always wins a conflict, and the 
 
 Passwords, keys and databases are never synced.
 
+## Keep a project private
+
+Don't want one project shared with your other computers? Exclude it **on the computer that has it**.
+
+```
+python -m orca_sync projects discover                  # 1. find the project's ID
+python -m orca_sync projects exclude my-project        # 2. keep it on this computer only
+```
+
+From then on its memory and chats are not sent to your other computers, and not taken from them. It is also skipped
+when you set up or add projects automatically.
+
+| | |
+|---|---|
+| Share it again | `python -m orca_sync projects include my-project` |
+| See what is excluded | `python -m orca_sync projects list` |
+
+This applies to **this computer only**; your other computers are not changed. Anything you shared before excluding it
+stays where it is.
+
 ## Optional
 
 <details>
@@ -106,12 +126,10 @@ python -m orca_sync encrypt import-key KEYFILE   # on your other computers
 </details>
 
 <details>
-<summary><b>Keep a project private, alerts, health check, profiles</b></summary>
+<summary><b>Alerts, health check, work/personal profiles</b></summary>
 
 | | |
 |---|---|
-| **Keep one project on this computer only** | `python -m orca_sync projects exclude my-project` |
-| Share it again | `python -m orca_sync projects include my-project` |
 | Desktop alerts when something needs you | `python -m orca_sync notify on` |
 | Hourly health check | `python -m orca_sync health-task install` |
 | A computer takes only some projects | `python -m orca_sync profile set work` |
