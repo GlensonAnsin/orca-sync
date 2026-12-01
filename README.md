@@ -107,6 +107,15 @@ Autostart needs no admin rights: a hidden launcher in the Windows Startup folder
 user unit (or XDG autostart) on Linux. The watcher holds a lock so only one copy runs, and logs to
 `~/.orca-sync/watch.log`.
 
+### A readable terminal
+In a real terminal the commands use colour, boxes and symbols: `status`, `sync`, `sessions-sync`, `health`, `doctor`,
+`projects discover`, `backups list`, `conflicts list`, `trash list` and `search`. Long steps show a spinner.
+
+<p align="center"><img src="assets/cli-preview.png" alt="orca-sync terminal output: status, sync and health" width="720"></p>
+
+When output goes to a pipe or file, or `NO_COLOR` is set, you get the plain text exactly as before, so scripts keep
+working. `ORCA_SYNC_COLOR=always|never` overrides the detection. Without UTF-8 support it falls back to ASCII symbols.
+
 ### Finding and registering projects
 `projects discover` lists folders your agents already know (Claude's `.claude.json`, Codex's `config.toml` and
 session working directories) and changes nothing. `projects add --all` (or `--only ID,ID`, with `--dry-run`)
