@@ -4,7 +4,7 @@ import shutil
 import sys
 
 from .pathmap import Project
-from .sync import add_project, detect_remote, init_repo, sync_once
+from .sync import add_project, clone_missing, detect_remote, init_repo, projects_to_clone, sync_once
 
 _ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -63,9 +63,19 @@ def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=
         f"conflicts {len(rep.conflicts)}, blocked {len(rep.blocked)}")
     for key, why in rep.blocked:
         out(f"  BLOCKED ({', '.join(why)}): {key}")
+    todo = projects_to_clone(paths)
+    if todo:
+        out(("Will download" if yes else "Would download") + f" {len(todo)} project(s) from your other devices: "
+            + ", ".join(p.id for p in todo))
     if yes:
         rep = sync_once(paths)
         out(f"Synced: pushed {len(rep.pushed)}, pulled {len(rep.pulled)}")
+        cloned, failed = clone_missing(paths, strict=False)
+        if cloned:
+            out(f"Downloaded {len(cloned)} project(s): " + ", ".join(cloned))
+            sync_once(paths)
+        for pid, why in failed:
+            out(f"  could not download {pid}: {why} (fix the problem, then run `bootstrap`)")
     else:
         out("Nothing was synced. Re-run with --yes to perform the first real sync.")
     if autostart and install_autostart is not None:

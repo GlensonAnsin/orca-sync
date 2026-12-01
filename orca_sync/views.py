@@ -195,13 +195,13 @@ def home_view(info=None) -> list:
     out = ui.banner() + [""]
     if info is None:
         steps = [
-            f"{ui.paint('1', 'teal', 'bold')}  Create a private place for your settings (once, on any device):",
+            f"{ui.paint('1', 'teal', 'bold')}  Create a private place for your settings (first device only):",
             f"   {ui.paint('gh repo create orca-sync-config --private', 'bold')}",
             "",
-            f"{ui.paint('2', 'teal', 'bold')}  Set this device up (finds your projects, then syncs in the background):",
+            f"{ui.paint('2', 'teal', 'bold')}  Set this device up (finds and downloads your projects, then syncs by itself):",
             f"   {ui.paint(cmd + ' setup --remote <your-repo-url> --auto-projects --yes', 'bold')}",
             "",
-            ui.paint("Already set up another device? Run the same command here.", "gray"),
+            ui.paint("Another device? Skip step 1 and run the same command in step 2.", "gray"),
         ]
         out += ui.box(steps, "welcome: set this device up in two steps")
         return out
