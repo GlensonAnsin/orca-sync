@@ -109,9 +109,11 @@ class ViewTests(Modes, unittest.TestCase):
         self.assertIn("1 thing(s) to do", self.text(views.doctor_view([(True, "x"), (False, "y")])))
 
     def test_lists_and_search(self):
-        c = NS(id="app", path="/p", remote="", sources=["claude"], registered=False, nested_in="parent")
+        c = NS(id="app", path="/p", remote="", sources=["claude"], registered=False, excluded=False, nested_in="parent")
         self.assertIn("in parent", self.text(views.candidates_view([c])))
         self.assertIn("no projects found", self.text(views.candidates_view([])))
+        hidden = NS(id="diary", path="/d", remote="", sources=["claude"], registered=False, excluded=True, nested_in="")
+        self.assertIn("excluded", self.text(views.candidates_view([hidden])))
         b = NS(commit="abcdef1234567890", when="2026-01-02T03:04:05+00:00", files=3, subject="sync")
         self.assertIn("abcdef1234", self.text(views.backups_view([b])))
         e = NS(stamp="20260101-000000", key="files/a.md")
