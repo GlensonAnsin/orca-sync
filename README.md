@@ -71,6 +71,45 @@ holds a lock, so only one copy runs, and logs to `~/.orca-sync/watch.log`.
   run are blocked unless you pass `sync --allow-mass-delete`. Files you delete yourself stay recoverable from the
   sync repo's git history.
 
+## Finding and registering projects
+`projects discover` lists folders your agents already know (Claude's `.claude.json`, Codex's `config.toml` and session
+working directories) without changing anything. `projects add --all` (or `--only ID,ID`, with `--dry-run`) registers
+them in one commit; `setup --auto-projects` does the same during setup. Git remotes are detected with credentials
+stripped.
+
+## Notifications and health
+- `notify on|off|test`: the watcher shows an OS toast (Windows, macOS, Linux `notify-send`) when something new needs
+  attention: conflict copies, blocked secrets, forked sessions, sync errors. Each is announced once.
+- `health [--notify]` checks the watcher, last sync times, other devices, the git remote, the exchange folder and
+  open conflicts; exit code 0 ok, 1 warning, 2 failing. `health-task install|uninstall|status` runs it hourly with no
+  admin rights (Task Scheduler / LaunchAgent / systemd timer), so a dead watcher is still noticed.
+
+## Backups, restore and profiles
+- The sync repo is a full history. `backups list`, `backups snapshot [NAME]` (pushed tag) and
+  `restore --at COMMIT|TAG|DATE (--key KEY | --all) [--dry-run]`. Restore first saves your current file under
+  `~/.orca-sync/restore-backups/<time>/`, never deletes anything, and the next sync publishes the restored files.
+- Profiles: `add-project ID --profile work` and `profile set work` make a device take only matching (or untagged)
+  projects. Global config is unaffected.
+
+## Searching sessions
+`search QUERY [--regex] [--agent claude|codex] [--project ID] [--since DAYS] [--limit N]` searches message text in
+this device's sessions and in every other device's exchange folder, listing which devices hold each session.
+Everything stays local. A search that finds nothing across ~460 MB of sessions took about 16 seconds here.
+
+## OpenCode sessions (create-only)
+When `opencode` is installed, its sessions for registered projects are exported and imported with OpenCode's own
+`session export` / `session import` (its database is never opened). A session is copied once; later changes to it are
+not propagated, and existing sessions are never overwritten. Set `ORCA_SYNC_OPENCODE` to point at a specific binary.
+
+## Encrypting the sync repo
+Optional, using the `age` tool (`winget install FiloSottile.age`, `brew install age`, `apt install age`).
+- `encrypt init` creates the key at `~/.orca-sync/age-key.txt` (never synced). **Back it up: losing it means losing the
+  repo contents.** `encrypt enable --yes` encrypts file contents (file names and `projects.json` stay readable);
+  without `--yes` it is a dry run. Copy the key to each other device and run `encrypt import-key PATH` before that
+  device's next sync. A device without the key refuses to sync, it never falls back to plaintext.
+- Git history keeps the old plaintext from before you enabled it; use a fresh repo if that matters.
+- `encrypt status` shows whether the repo is encrypted and whether `age` and the key are present.
+
 ## Cross-OS notes
 - Project IDs and git URLs are shared; local clone locations are per device (`device.json`, never synced).
 - Files are stored byte for byte (`core.autocrlf=false`, `.gitattributes` with `* -text`).

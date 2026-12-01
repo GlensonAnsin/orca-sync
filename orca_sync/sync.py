@@ -56,6 +56,10 @@ class Paths:
     def trash_dir(self) -> Path: return self.root / "trash"
     @property
     def restore_backups_dir(self) -> Path: return self.root / "restore-backups"
+    @property
+    def identity_file(self) -> Path: return self.root / "age-key.txt"
+    @property
+    def crypto_cache(self) -> Path: return self.root / "crypto-cache.json"
 
 
 def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:
@@ -102,11 +106,12 @@ def detect_remote(path: str) -> str:
 
 
 def build_engine(paths: Paths, allow_mass_delete: bool = False) -> Engine:
+    from . import crypto
     device = Device.load(paths.device)
     mapper = PathMapper(Manifest.load(paths.manifest).active(device), device)
     return Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
                   agents=paths.agents, trash_dir=paths.trash_dir,
-                  allow_mass_delete=allow_mass_delete)
+                  allow_mass_delete=allow_mass_delete, codec=crypto.get_codec(paths))
 
 
 def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = False) -> Report:

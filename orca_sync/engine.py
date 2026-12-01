@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import allowlist
 from .agents.transforms import TRANSFORMS
+from .crypto import PlainCodec
 from .pathmap import PathMapper
 from .secret_scan import scan_file, scan_text
 
@@ -37,7 +38,7 @@ class Report:
 class Engine:
     def __init__(self, claude_home: Path, repo_dir: Path, state_path: Path,
                  conflicts_dir: Path, mapper: PathMapper, agents=(),
-                 trash_dir=None, allow_mass_delete: bool = False):
+                 trash_dir=None, allow_mass_delete: bool = False, codec=None):
         self.home = Path(claude_home)
         self.repo = Path(repo_dir)
         self.state_path = Path(state_path)
@@ -46,6 +47,7 @@ class Engine:
         self.agents = list(agents)
         self.trash_dir = Path(trash_dir) if trash_dir is not None else None
         self.allow_mass_delete = allow_mass_delete
+        self.codec = codec or PlainCodec()
         self._pending_state: dict = {}
 
     def _spec(self, agent_id: str):
@@ -105,6 +107,8 @@ class Engine:
 
     def decode_repo_bytes(self, key: str, data: bytes, local_path: Path) -> bytes:
         """Turn bytes read from the repo for `key` into what should be written locally."""
+        if self.codec.encrypting:
+            data = self.codec.decrypt(data)
         transform = self._transform_for(key)
         if transform:
             local_bytes = local_path.read_bytes() if local_path.is_file() else None
@@ -151,6 +155,7 @@ class Engine:
     def save_state(self) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         self.state_path.write_text(json.dumps(self._pending_state, indent=1), encoding="utf-8")
+        self.codec.save_cache()
 
     # ---- merge -------------------------------------------------------
     @staticmethod
@@ -177,6 +182,34 @@ class Engine:
         data = path.read_bytes()
         return transform.push(data) if transform else data
 
+    def _repo_read(self, path: Path) -> bytes:
+        data = path.read_bytes()
+        return self.codec.decrypt(data) if self.codec.encrypting else data
+
+    def _repo_hash(self, path: Path):
+        if not path.is_file():
+            return None
+        if not self.codec.encrypting:
+            return sha(path)
+        raw = path.read_bytes()
+        cipher_sha = sha_bytes(raw)
+        cached = self.codec.cache_get(cipher_sha)
+        if cached:
+            return cached
+        plain_sha = sha_bytes(self.codec.decrypt(raw))
+        self.codec.cache_put(cipher_sha, plain_sha)
+        return plain_sha
+
+    def _repo_write(self, path: Path, plain: bytes, plain_sha: str) -> None:
+        cipher = self.codec.encrypt(plain)
+        self._write(path, cipher)
+        self.codec.cache_put(sha_bytes(cipher), plain_sha)
+
+    def _write_local(self, dst: Path, data: bytes) -> None:
+        self._write(dst, data)
+        if os.name == "posix" and data[:2] == b"#!":
+            dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
     def _prune_empty(self, directory: Path) -> None:
         while directory != self.repo and directory.is_dir() and not any(directory.iterdir()):
             directory.rmdir()
@@ -201,7 +234,7 @@ class Engine:
                 rep.blocked.append((key, ["unparseable"]))
                 continue
             l = sha_bytes(view) if view is not None else None
-            r, b = sha(repo_path), state.get(key)
+            r, b = self._repo_hash(repo_path), state.get(key)
             if l == r:
                 if l:
                     state[key] = l
@@ -227,7 +260,10 @@ class Engine:
                 rep.conflicts.append(key)
                 if not dry_run:
                     dest = self.conflicts_dir / time.strftime("%Y%m%d-%H%M%S") / key
-                    self._copy(repo_path, dest)
+                    if self.codec.encrypting:
+                        self._write(dest, self._repo_read(repo_path))
+                    else:
+                        self._copy(repo_path, dest)
                 action = "push"
             if action == "push":
                 findings = (scan_text(view.decode("utf-8", errors="ignore"))
@@ -237,7 +273,9 @@ class Engine:
                     continue
                 rep.pushed.append(key)
                 if not dry_run:
-                    if transform:
+                    if self.codec.encrypting:
+                        self._repo_write(repo_path, view if transform else lp.read_bytes(), l)
+                    elif transform:
                         self._write(repo_path, view)
                     else:
                         self._copy(lp, repo_path)
@@ -247,7 +285,9 @@ class Engine:
                 if not dry_run:
                     if transform:
                         local_bytes = lp.read_bytes() if lp.is_file() else None
-                        self._write(lp, transform.pull(repo_path.read_bytes(), local_bytes))
+                        self._write(lp, transform.pull(self._repo_read(repo_path), local_bytes))
+                    elif self.codec.encrypting:
+                        self._write_local(lp, self._repo_read(repo_path))
                     else:
                         self._copy(repo_path, lp)
                     state[key] = r
