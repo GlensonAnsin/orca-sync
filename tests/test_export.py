@@ -36,12 +36,12 @@ class ExportTests(unittest.TestCase):
                                self.mapper, self.manifest, self.device, **kw)
 
     def out(self, sid=SID):
-        return self.exchange / "devA" / "app" / f"{sid}.jsonl"
+        return self.exchange / "devA" / "claude" / "app" / f"{sid}.jsonl"
 
     def test_exports_normalised(self):
         self.session()
         rep = self.run_export()
-        self.assertEqual(rep.exported, [f"app/{SID}.jsonl"])
+        self.assertEqual(rep.exported, [f"claude/app/{SID}.jsonl"])
         self.assertEqual(
             self.out().read_bytes(),
             b'{"sessionId":"11111111-1111-1111-1111-111111111111","cwd":"{{PROJECT_ROOT}}/src"}\n')
@@ -84,7 +84,7 @@ class ExportTests(unittest.TestCase):
         sub.mkdir(parents=True)
         (sub / "a.jsonl").write_bytes(b"x\n")
         self.run_export()
-        self.assertEqual((self.exchange / "devA" / "app" / SID / "subagents" / "a.jsonl").read_bytes(), b"x\n")
+        self.assertEqual((self.exchange / "devA" / "claude" / "app" / SID / "subagents" / "a.jsonl").read_bytes(), b"x\n")
 
     def test_dry_run_writes_nothing(self):
         self.session()

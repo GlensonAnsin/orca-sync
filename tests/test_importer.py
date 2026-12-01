@@ -43,7 +43,7 @@ class ImportTests(unittest.TestCase):
         self.state = self.tmp / "import_state.json"
 
     def incoming(self, data, sid=SID, dev="devA", pid="app"):
-        f = self.exchange / dev / pid / f"{sid}.jsonl"
+        f = self.exchange / dev / "claude" / pid / f"{sid}.jsonl"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(data)
         return f
@@ -62,7 +62,7 @@ class ImportTests(unittest.TestCase):
     def test_new_session_is_created_and_localised(self):
         self.incoming(line(1))
         rep = self.run_import()
-        self.assertEqual(rep.created, [f"devA/app/{SID}.jsonl"])
+        self.assertEqual(rep.created, [f"devA/claude/app/{SID}.jsonl"])
         self.assertEqual((self.pdir / f"{SID}.jsonl").read_bytes(), local_line(1))
 
     def test_extending_incoming_replaces_local(self):
@@ -138,7 +138,7 @@ class ImportTests(unittest.TestCase):
 
     def test_session_folder_is_copied(self):
         self.incoming(line(1))
-        sub = self.exchange / "devA" / "app" / SID / "x"
+        sub = self.exchange / "devA" / "claude" / "app" / SID / "x"
         sub.mkdir(parents=True)
         (sub / "f.txt").write_bytes(b"hi")
         self.run_import()
