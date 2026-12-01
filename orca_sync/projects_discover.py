@@ -21,6 +21,7 @@ class Candidate:
     remote: str
     sources: list = field(default_factory=list)
     registered: bool = False
+    excluded: bool = False
     nested_in: str = ""
 
 
@@ -118,7 +119,7 @@ def discover(paths, manifest, device, home=None) -> list:
                 i += 1
             used.add(cid)
         remote = _CREDS.sub(r"\1", detect_remote(n))
-        cands.append(Candidate(cid, n, remote, sorted(e["sources"]), k in registered))
+        cands.append(Candidate(cid, n, remote, sorted(e["sources"]), k in registered, cid in (device.exclude or [])))
 
     for c in cands:
         ck = _key(c.path)
@@ -132,6 +133,8 @@ def format_candidates(cands) -> list:
     lines = []
     for c in cands:
         tags = ["registered" if c.registered else "new"]
+        if c.excluded:
+            tags.append("excluded: kept on this device")
         if c.nested_in:
             tags.append(f"inside {c.nested_in}")
         lines.append(f"{c.id:<28} {c.path}  [{', '.join(tags)}; {'+'.join(c.sources)}]"

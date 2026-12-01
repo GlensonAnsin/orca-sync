@@ -152,6 +152,8 @@ def candidates_view(cands, verb: str = "") -> list:
         state = ui.paint("registered", "gray") if c.registered else ui.paint("new", "green", "bold")
         if c.nested_in:
             state += ui.paint(" in " + c.nested_in, "gray")
+        if c.excluded:
+            state = ui.paint("excluded", "yellow", "bold") + ui.paint(" (stays on this device)", "gray")
         rows.append((ui.paint(c.id, "bold"), c.path, state, "+".join(c.sources), c.remote))
     if not rows:
         return [ui.line("info", "no projects found")]

@@ -170,6 +170,12 @@ registers them in one commit; `--only web-app,api` picks some; `--dry-run` previ
 
 <p align="center"><img src="../assets/shot-projects.png" alt="projects discover and doctor output" width="760"></p>
 
+**Keep one project private to this computer.** `projects exclude my-project` stops that project's memory and chats
+from being sent to your other devices or taken from them, and keeps `projects add --all` and `setup --auto-projects`
+from registering it. It is saved only in this computer's `device.json`, so your other computers are not affected.
+Anything already shared before you excluded it stays where it is. `projects include my-project` shares it again;
+`projects list` shows what is excluded. Use `projects discover` to see the project IDs.
+
 **Limit a device ("work" and "personal").** Tag a project with `add-project web-app --profile work`, then on a device
 run `profile set work`. That device takes only matching (and untagged) projects. `profile show` lists what is active.
 Global settings are unaffected.

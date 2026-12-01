@@ -106,10 +106,12 @@ python -m orca_sync encrypt import-key KEYFILE   # on your other computers
 </details>
 
 <details>
-<summary><b>Alerts, health check, work/personal profiles</b></summary>
+<summary><b>Keep a project private, alerts, health check, profiles</b></summary>
 
 | | |
 |---|---|
+| **Keep one project on this computer only** | `python -m orca_sync projects exclude my-project` |
+| Share it again | `python -m orca_sync projects include my-project` |
 | Desktop alerts when something needs you | `python -m orca_sync notify on` |
 | Hourly health check | `python -m orca_sync health-task install` |
 | A computer takes only some projects | `python -m orca_sync profile set work` |

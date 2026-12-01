@@ -52,7 +52,7 @@ when something goes wrong
   doctor, health        check that everything is set up and working
 
 optional extras
-  projects              find and register your projects
+  projects              find and register your projects; `projects exclude ID` keeps one private
   profile               limit a device to some projects (work / personal)
   encrypt               encrypt the settings repo with age
   notify, health-task   desktop alerts and an hourly check
@@ -272,6 +272,28 @@ def cmd_projects(paths, a):
     if not paths.device.is_file():
         raise RuntimeError("not initialised: run `init` (or `setup`) first")
     cands = discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
+    if a.action in ("exclude", "include"):
+        from . import profiles
+        if not a.ids:
+            raise RuntimeError(f"`projects {a.action}` needs at least one project ID (see `projects discover`)")
+        known = {c.id for c in cands} | {p.id for p in Manifest.load(paths.manifest).projects}
+        if a.action == "exclude":
+            unknown = [i for i in a.ids if i not in known]
+            if unknown:
+                raise RuntimeError("unknown project(s): " + ", ".join(unknown) + " (see `projects discover`)")
+        changed = profiles.set_excluded(paths, a.ids, a.action == "exclude")
+        done = "kept on this device only" if a.action == "exclude" else "shared again"
+        text = (f"{', '.join(changed)}: {done}" if changed else "nothing changed")
+        print(views.message("ok", text) if ui.rich() else text)
+        if a.action == "exclude" and changed:
+            print("From now on its memory and chats are neither sent to nor taken from other devices. "
+                  "Anything already shared before stays where it is.")
+        return
+    if a.action == "list":
+        from . import profiles
+        for line in profiles.describe(paths):
+            print(line)
+        return
     if a.action == "discover":
         if ui.rich():
             print("\n".join(views.candidates_view(cands)))
@@ -287,7 +309,7 @@ def cmd_projects(paths, a):
         unknown = wanted - {c.id for c in cands}
         if unknown:
             raise RuntimeError("unknown candidate id(s): " + ", ".join(sorted(unknown)))
-    chosen = [c for c in cands if not c.registered and (wanted is None or c.id in wanted)]
+    chosen = [c for c in cands if not c.registered and not c.excluded and (wanted is None or c.id in wanted)]
     for line in format_candidates(chosen):
         print(("would add: " if a.dry_run else "adding:    ") + line)
     if chosen and not a.dry_run:
@@ -507,7 +529,8 @@ def main(argv=None) -> int:
     p.add_argument("--older-than", type=int, dest="older_than")
 
     p = sub.add_parser("projects")
-    p.add_argument("action", choices=["discover", "add"])
+    p.add_argument("action", choices=["discover", "add", "exclude", "include", "list"])
+    p.add_argument("ids", nargs="*", help="project IDs for exclude / include")
     p.add_argument("--all", action="store_true")
     p.add_argument("--only")
     p.add_argument("--dry-run", action="store_true")
