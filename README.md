@@ -89,7 +89,13 @@ Want conversations on the new device too? Continue with Guide 3.
 Conversations travel device to device through [Syncthing](https://syncthing.net/), so they never touch the cloud.
 
 1. Install Syncthing on every device, then open it and add the devices to each other (each device shows a Device ID
-   to paste into the other).
+   to paste into the other). Let orca-sync do the install for you:
+   ```
+   python -m orca_sync install-syncthing          # shows the command it would run
+   python -m orca_sync install-syncthing --yes    # installs it
+   ```
+   It picks `winget` on Windows, `brew` on macOS, or `apt`/`dnf`/`pacman`/`zypper` on Linux (Linux asks for your
+   `sudo` password). Or run the package manager yourself:
 
    | System | Install command |
    |---|---|
@@ -257,6 +263,7 @@ grouped list.
 | `health-task install \| uninstall \| status` | Hourly health check |
 | `autostart install \| uninstall \| status` | Starts syncing at login |
 | `agents` | Lists the AI agents and what is synced |
+| `install-syncthing [--yes]` | Installs Syncthing with your package manager (a dry run until `--yes`) |
 </details>
 
 <details>

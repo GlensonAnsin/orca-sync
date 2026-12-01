@@ -58,6 +58,7 @@ optional extras
   notify, health-task   desktop alerts and an hourly check
   autostart             start syncing at login
   agents                see which AI agents are synced
+  install-syncthing     install Syncthing (needed to sync conversations)
 
 plumbing (you rarely need these)
   init, add-project, bootstrap, sessions-sync, watch
@@ -419,6 +420,12 @@ def cmd_encrypt(paths, a):
             print(line)
 
 
+@handler("install-syncthing")
+def cmd_install_syncthing(paths, a):
+    from . import syncthing
+    return syncthing.run_install(autostart_mod.detect_system(), a.yes)
+
+
 # <<handlers>>
 
 
@@ -538,6 +545,9 @@ def main(argv=None) -> int:
     p.add_argument("path", nargs="?")
     p.add_argument("--force", action="store_true")
     p.add_argument("--yes", action="store_true")
+
+    p = sub.add_parser("install-syncthing")
+    p.add_argument("--yes", action="store_true", help="actually install (otherwise a dry run)")
 
     # <<parsers>>
 
