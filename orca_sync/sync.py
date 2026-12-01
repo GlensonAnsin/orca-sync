@@ -14,10 +14,13 @@ BRANCH = "main"
 class Paths:
     claude_home: Path
     root: Path
+    exchange_dir: Path | None = None
 
     def __post_init__(self):
         self.claude_home = Path(self.claude_home)
         self.root = Path(self.root)
+        if self.exchange_dir is not None:
+            self.exchange_dir = Path(self.exchange_dir)
 
     @property
     def repo(self) -> Path: return self.root / "repo"
@@ -29,6 +32,12 @@ class Paths:
     def device(self) -> Path: return self.root / "device.json"
     @property
     def manifest(self) -> Path: return self.repo / "projects.json"
+    @property
+    def exchange(self) -> Path: return self.exchange_dir or self.root / "exchange"
+    @property
+    def tmp_dir(self) -> Path: return self.root / "tmp"
+    @property
+    def import_state(self) -> Path: return self.root / "import_state.json"
 
 
 def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:

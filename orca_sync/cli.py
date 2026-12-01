@@ -3,8 +3,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .doctor import run_doctor
 from .pathmap import Project
+from .sessions.run import sessions_sync
 from .sync import Paths, add_project, bootstrap, init_repo, sync_once
+from .watch import run_watch
 
 
 def _detect_remote(path: str) -> str:
@@ -27,6 +30,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="orca_sync")
     ap.add_argument("--claude-home", default=str(Path.home() / ".claude"))
     ap.add_argument("--root", default=str(Path.home() / ".orca-sync"))
+    ap.add_argument("--exchange", default=None)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("init")
@@ -45,8 +49,18 @@ def main(argv=None) -> int:
 
     sub.add_parser("bootstrap")
 
+    p = sub.add_parser("sessions-sync")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("watch")
+    p.add_argument("--interval", type=int, default=30)
+    p.add_argument("--config-every", type=int, default=600)
+    p.add_argument("--no-config", action="store_true")
+
+    sub.add_parser("doctor")
+
     a = ap.parse_args(argv)
-    paths = Paths(Path(a.claude_home), Path(a.root))
+    paths = Paths(Path(a.claude_home), Path(a.root), Path(a.exchange) if a.exchange else None)
     try:
         if a.cmd == "init":
             init_repo(paths, a.remote, a.base_dir, check_private=not a.skip_private_check)
@@ -60,6 +74,27 @@ def main(argv=None) -> int:
         elif a.cmd == "bootstrap":
             cloned = bootstrap(paths)
             print("cloned: " + (", ".join(cloned) or "nothing new"))
+        elif a.cmd == "sessions-sync":
+            exp, imp = sessions_sync(paths, dry_run=a.dry_run)
+            tag = "[dry-run] " if a.dry_run else ""
+            print(f"{tag}exported {len(exp.exported)}, created {len(imp.created)}, "
+                  f"extended {len(imp.extended)}, forked {len(imp.forked)}, "
+                  f"live-skipped {len(exp.skipped_live) + len(imp.skipped_live)}")
+            for name in sorted(set(exp.skipped_unknown) | set(imp.skipped_unknown)):
+                print(f"  skipped unregistered project: {name}")
+        elif a.cmd == "watch":
+            print("watching (Ctrl+C to stop)")
+            try:
+                run_watch(paths, interval=a.interval, config_every=a.config_every,
+                          with_config=not a.no_config)
+            except KeyboardInterrupt:
+                print("stopped")
+        elif a.cmd == "doctor":
+            ok = True
+            for good, msg in run_doctor(paths):
+                print(("[ok]   " if good else "[todo] ") + msg)
+                ok = ok and good
+            return 0 if ok else 1
     except (RuntimeError, subprocess.CalledProcessError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
