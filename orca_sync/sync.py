@@ -1,6 +1,6 @@
 """Orchestration: fetch -> merge -> commit -> push, plus new-device bootstrap."""
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import gitops
@@ -15,6 +15,7 @@ class Paths:
     claude_home: Path
     root: Path
     exchange_dir: Path | None = None
+    agents: list = field(default_factory=list)
 
     def __post_init__(self):
         self.claude_home = Path(self.claude_home)
@@ -68,7 +69,8 @@ def sync_once(paths: Paths, dry_run: bool = False) -> Report:
         gitops.fetch_reset(paths.repo, BRANCH)
         gitops.ensure_exact_bytes(paths.repo)
         mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
-        engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper)
+        engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
+                        agents=paths.agents)
         report = engine.run(dry_run=dry_run)
         if dry_run:
             return report
