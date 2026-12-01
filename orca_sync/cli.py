@@ -67,7 +67,7 @@ def cmd_init(paths, a):
 @handler("add-project")
 def cmd_add_project(paths, a):
     remote = a.remote or (detect_remote(a.path) if a.path else "")
-    add_project(paths, Project(a.id, remote, a.branch), a.path)
+    add_project(paths, Project(a.id, remote, a.branch, profiles=a.profile or []), a.path)
     print(f"added {a.id} (remote: {remote or 'none'})")
 
 
@@ -278,6 +278,39 @@ def cmd_health_task(paths, a):
         print(f"health task: {'installed (' + st['via'] + ')' if st['installed'] else 'not installed'}")
 
 
+@handler("backups")
+def cmd_backups(paths, a):
+    from . import backups
+    if a.action == "list":
+        for b in backups.list_backups(paths, a.limit):
+            print(f"{b.commit[:10]}  {b.when}  {b.files:>3} file(s)  {b.subject}")
+    else:
+        print(f"snapshot created and pushed: {backups.snapshot(paths, a.name or '')}")
+
+
+@handler("restore")
+def cmd_restore(paths, a):
+    from . import backups
+    items = backups.restore(paths, a.at, key=a.key, all_=a.all, dry_run=a.dry_run)
+    for i in items:
+        if i.status != "same":
+            print(f"{'would restore' if a.dry_run and i.status == 'restored' else i.status:<14} {i.key}")
+    n = sum(1 for i in items if i.status == "restored")
+    print(f"{n} file(s) {'would be ' if a.dry_run else ''}restored; originals saved under {paths.restore_backups_dir}"
+          if n and not a.dry_run else f"{n} file(s) {'would be ' if a.dry_run else ''}restored")
+
+
+@handler("profile")
+def cmd_profile(paths, a):
+    from . import profiles
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    if a.action == "set":
+        profiles.set_device_profiles(paths, a.names)
+    for line in profiles.describe(paths):
+        print(line)
+
+
 # <<handlers>>
 
 
@@ -301,6 +334,7 @@ def main(argv=None) -> int:
     p.add_argument("--path")
     p.add_argument("--remote")
     p.add_argument("--branch", default="main")
+    p.add_argument("--profile", action="append", help="only devices with this profile sync the project (repeatable)")
 
     p = sub.add_parser("sync")
     p.add_argument("--dry-run", action="store_true")
@@ -363,6 +397,21 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("health-task")
     p.add_argument("action", choices=["install", "uninstall", "status"])
+
+    p = sub.add_parser("backups")
+    p.add_argument("action", choices=["list", "snapshot"])
+    p.add_argument("name", nargs="?")
+    p.add_argument("--limit", type=int, default=20)
+
+    p = sub.add_parser("restore")
+    p.add_argument("--at", required=True, help="commit, snapshot tag or date YYYY-MM-DD[THH:MM]")
+    p.add_argument("--key")
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("profile")
+    p.add_argument("action", choices=["show", "set"])
+    p.add_argument("names", nargs="*", help="profile names for `set` (none = take everything)")
 
     # <<parsers>>
 

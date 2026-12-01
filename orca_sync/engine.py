@@ -103,6 +103,14 @@ class Engine:
         name = spec.transform_for(parts[2]) if spec else None
         return TRANSFORMS.get(name) if name else None
 
+    def decode_repo_bytes(self, key: str, data: bytes, local_path: Path) -> bytes:
+        """Turn bytes read from the repo for `key` into what should be written locally."""
+        transform = self._transform_for(key)
+        if transform:
+            local_bytes = local_path.read_bytes() if local_path.is_file() else None
+            return transform.pull(data, local_bytes)
+        return data
+
     # ---- discovery ---------------------------------------------------
     def _local_keys(self) -> dict:
         roots = [self.home / n for n in ("skills", "agents", "commands")]
