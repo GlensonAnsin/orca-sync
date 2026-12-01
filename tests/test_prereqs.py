@@ -61,6 +61,7 @@ class RunTests(unittest.TestCase):
             calls.append(argv)
             return rc
         kw.setdefault("version", (3, 12, 1))
+        kw.setdefault("with_syncthing", False)                       # most tests are about the other three
         code = prereqs.run_prereqs(system, yes, which=finder(*present), runner=runner, out=lines.append, **kw)
         return code, calls, "\n".join(lines)
 
@@ -101,11 +102,25 @@ class RunTests(unittest.TestCase):
         self.assertIn("need 3.12 or newer", text)
         self.assertIn("Python.Python.3.12", text)
 
-    def test_syncthing_is_only_included_on_request(self):
-        _, _, text = self.run_it(present=("git", "gh", "winget"), gh_auth=True)
-        self.assertNotIn("Syncthing", text)
-        code, calls, text = self.run_it(yes=True, present=("git", "gh", "winget"), with_syncthing=True, gh_auth=True)
+    def test_syncthing_is_included_by_default_and_skipped_when_present(self):
+        lines, calls = [], []
+        code = prereqs.run_prereqs("windows", True, which=finder("git", "gh", "winget"),
+                                   runner=lambda argv: calls.append(argv) or 0, version=(3, 12, 1),
+                                   gh_auth=True, out=lines.append)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][calls[0].index("--id") + 1], "Syncthing.Syncthing")
+        lines, calls = [], []
+        prereqs.run_prereqs("windows", True, which=finder("git", "gh", "syncthing", "winget"),
+                            runner=lambda argv: calls.append(argv) or 0, version=(3, 12, 1),
+                            gh_auth=True, out=lines.append)
+        self.assertEqual(calls, [])
+        self.assertIn("Syncthing: already installed", "\n".join(lines))
+
+    def test_syncthing_can_be_left_out(self):
+        _, calls, text = self.run_it(yes=True, present=("git", "gh", "winget"), gh_auth=True)
+        self.assertEqual(calls, [])
+        self.assertNotIn("Syncthing", text)
 
     def test_no_package_manager_returns_2(self):
         code, calls, text = self.run_it(system="darwin", present=("git",))

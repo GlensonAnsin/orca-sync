@@ -58,8 +58,8 @@ optional extras
   notify, health-task   desktop alerts and an hourly check
   autostart             start syncing at login
   agents                see which AI agents are synced
-  install-prereqs       install Git, GitHub CLI and Python 3.12+ if missing
-  install-syncthing     install Syncthing (needed to sync conversations)
+  install-prereqs       install Git, GitHub CLI, Python 3.12+ and Syncthing if missing
+  install-syncthing     install only Syncthing (needed to sync conversations)
 
 plumbing (you rarely need these)
   init, add-project, bootstrap, sessions-sync, watch
@@ -446,7 +446,7 @@ def cmd_encrypt(paths, a):
 @handler("install-prereqs")
 def cmd_install_prereqs(paths, a):
     from . import prereqs
-    return prereqs.run_prereqs(autostart_mod.detect_system(), a.yes, with_syncthing=a.syncthing)
+    return prereqs.run_prereqs(autostart_mod.detect_system(), a.yes, with_syncthing=not a.no_syncthing)
 
 
 @handler("install-syncthing")
@@ -578,7 +578,7 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("install-prereqs")
     p.add_argument("--yes", action="store_true", help="actually install (otherwise a dry run)")
-    p.add_argument("--syncthing", action="store_true", help="also check for and install Syncthing")
+    p.add_argument("--no-syncthing", action="store_true", help="do not check for or install Syncthing")
 
     p = sub.add_parser("install-syncthing")
     p.add_argument("--yes", action="store_true", help="actually install (otherwise a dry run)")

@@ -1,12 +1,12 @@
-"""`install-prereqs`: check for Python 3.12+, Git and the GitHub CLI (and optionally Syncthing), install what is
-missing with the system's package manager, and skip what is already there."""
+"""`install-prereqs`: check for Python 3.12+, Git, the GitHub CLI and Syncthing, install what is missing with the
+system's package manager, and skip what is already there."""
 import shutil
 import subprocess
 import sys
 
 MIN_PYTHON = (3, 12)
 TOOLS = ("python", "git", "gh")                       # always checked
-OPTIONAL = ("syncthing",)                              # only with --syncthing
+OPTIONAL = ("syncthing",)                              # checked unless --no-syncthing
 LABELS = {"python": "Python 3.12+", "git": "Git", "gh": "GitHub CLI (gh)", "syncthing": "Syncthing"}
 
 _WINGET = {"python": "Python.Python.3.12", "git": "Git.Git", "gh": "GitHub.cli", "syncthing": "Syncthing.Syncthing"}
@@ -80,7 +80,7 @@ def _fmt(kind: str, text: str) -> str:
     return {"ok": "[ok]      ", "missing": "[missing] ", "warn": "[note]    ", "info": "          "}[kind] + text
 
 
-def run_prereqs(system: str, yes: bool, with_syncthing: bool = False, which=shutil.which, runner=None,
+def run_prereqs(system: str, yes: bool, with_syncthing: bool = True, which=shutil.which, runner=None,
                 version=None, gh_auth=None, out=print) -> int:
     """0 = everything is (now) in place or this was a dry run, 1 = an install failed, 2 = cannot automate."""
     wanted = list(TOOLS) + (list(OPTIONAL) if with_syncthing else [])

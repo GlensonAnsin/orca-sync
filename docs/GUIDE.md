@@ -49,7 +49,7 @@ python -m orca_sync install-prereqs          # shows what it would install
 python -m orca_sync install-prereqs --yes    # installs it
 ```
 It uses `winget` on Windows, `brew` on macOS, or `apt-get`/`dnf`/`pacman`/`zypper` on Linux, and reminds you to run
-`gh auth login` if GitHub is not signed in yet. Add `--syncthing` to include Syncthing (Guide 3). Because orca-sync
+`gh auth login` if GitHub is not signed in yet. It also installs Syncthing (Guide 3); add `--no-syncthing` to leave it out. Because orca-sync
 itself is a Python program, a brand-new computer needs Python and Git once, by hand, to download it; after that this
 command covers the rest.
 
@@ -274,7 +274,7 @@ grouped list.
 | `health-task install \| uninstall \| status` | Hourly health check |
 | `autostart install \| uninstall \| status` | Starts syncing at login |
 | `agents` | Lists the AI agents and what is synced |
-| `install-prereqs [--yes] [--syncthing]` | Installs Git, GitHub CLI and Python 3.12+ if missing; skips what is installed (a dry run until `--yes`) |
+| `install-prereqs [--yes] [--no-syncthing]` | Installs Git, GitHub CLI, Python 3.12+ and Syncthing if missing; skips what is installed (a dry run until `--yes`) |
 | `install-syncthing [--yes]` | Installs Syncthing with your package manager (a dry run until `--yes`) |
 </details>
 
