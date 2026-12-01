@@ -3,11 +3,12 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import gitops
+from . import gitops, status, trash
 from .engine import Engine, Report
 from .pathmap import Device, Manifest, PathMapper, Project
 
 BRANCH = "main"
+TRASH_KEEP_DAYS = 30
 
 
 @dataclass
@@ -45,6 +46,14 @@ class Paths:
     def tmp_dir(self) -> Path: return self.root / "tmp"
     @property
     def import_state(self) -> Path: return self.root / "import_state.json"
+    @property
+    def lock_file(self) -> Path: return self.root / "watch.lock"
+    @property
+    def watch_log(self) -> Path: return self.root / "watch.log"
+    @property
+    def status_file(self) -> Path: return self.root / "status.json"
+    @property
+    def trash_dir(self) -> Path: return self.root / "trash"
 
 
 def init_repo(paths: Paths, remote: str, base_dir: str, check_private: bool = True) -> None:
@@ -69,14 +78,25 @@ def add_project(paths: Paths, project: Project, local_path: str | None = None) -
     gitops.commit_push(paths.repo, f"manifest: add {project.id}", BRANCH)
 
 
-def sync_once(paths: Paths, dry_run: bool = False) -> Report:
+def detect_remote(path: str) -> str:
+    r = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def build_engine(paths: Paths, allow_mass_delete: bool = False) -> Engine:
+    mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
+    return Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
+                  agents=paths.agents, trash_dir=paths.trash_dir,
+                  allow_mass_delete=allow_mass_delete)
+
+
+def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = False) -> Report:
     last_error = None
     for _ in range(2):
         gitops.fetch_reset(paths.repo, BRANCH)
         gitops.ensure_exact_bytes(paths.repo)
-        mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
-        engine = Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
-                        agents=paths.agents)
+        engine = build_engine(paths, allow_mass_delete)
         report = engine.run(dry_run=dry_run)
         if dry_run:
             return report
@@ -86,6 +106,11 @@ def sync_once(paths: Paths, dry_run: bool = False) -> Report:
             last_error = e
             continue
         engine.save_state()
+        status.record_config(paths, report)
+        try:
+            trash.purge(paths, older_than_days=TRASH_KEEP_DAYS)
+        except OSError:
+            pass
         return report
     raise last_error
 

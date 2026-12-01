@@ -30,17 +30,22 @@ class Report:
     pulled: list = field(default_factory=list)
     conflicts: list = field(default_factory=list)
     blocked: list = field(default_factory=list)
+    deleted: list = field(default_factory=list)
+    trashed: list = field(default_factory=list)
 
 
 class Engine:
     def __init__(self, claude_home: Path, repo_dir: Path, state_path: Path,
-                 conflicts_dir: Path, mapper: PathMapper, agents=()):
+                 conflicts_dir: Path, mapper: PathMapper, agents=(),
+                 trash_dir=None, allow_mass_delete: bool = False):
         self.home = Path(claude_home)
         self.repo = Path(repo_dir)
         self.state_path = Path(state_path)
         self.conflicts_dir = Path(conflicts_dir)
         self.mapper = mapper
         self.agents = list(agents)
+        self.trash_dir = Path(trash_dir) if trash_dir is not None else None
+        self.allow_mass_delete = allow_mass_delete
         self._pending_state: dict = {}
 
     def _spec(self, agent_id: str):
@@ -72,7 +77,7 @@ class Engine:
             return rel if allowlist.memory_match(rel) else None
         return None
 
-    def _key_to_path(self, key: str):
+    def key_to_path(self, key: str):
         if key.startswith("agents/"):
             parts = key.split("/", 2)
             if len(parts) < 3:
@@ -83,6 +88,12 @@ class Engine:
             return spec.home_path() / parts[2]
         rel = self._key_to_local(key)
         return self.home / rel if rel else None
+
+    def _root_available(self, key: str) -> bool:
+        if key.startswith("agents/"):
+            spec = self._spec(key.split("/", 2)[1])
+            return spec is not None and spec.home_path().is_dir()
+        return self.home.is_dir()
 
     def _transform_for(self, key: str):
         if not key.startswith("agents/"):
@@ -158,13 +169,21 @@ class Engine:
         data = path.read_bytes()
         return transform.push(data) if transform else data
 
+    def _prune_empty(self, directory: Path) -> None:
+        while directory != self.repo and directory.is_dir() and not any(directory.iterdir()):
+            directory.rmdir()
+            directory = directory.parent
+
     def run(self, dry_run: bool = False) -> Report:
         state = self._load_state()
+        tracked = len(state)
         local = self._local_keys()
+        repo_keys = self._repo_keys()
         rep = Report()
-        for key in sorted(set(local) | self._repo_keys()):
+        pending = []   # deferred deletions: (kind, key, local_path, repo_path)
+        for key in sorted(set(local) | repo_keys):
             repo_path = self.repo / key
-            lp = local.get(key) or self._key_to_path(key)
+            lp = local.get(key) or self.key_to_path(key)
             if lp is None:
                 continue
             transform = self._transform_for(key)
@@ -180,8 +199,15 @@ class Engine:
                     state[key] = l
                 continue
             if l is None:
+                if (self.trash_dir is not None and b is not None and r == b
+                        and self._root_available(key)):
+                    pending.append(("delete_remote", key, lp, repo_path))
+                    continue
                 action = "pull"
             elif r is None:
+                if self.trash_dir is not None and b is not None and l == b:
+                    pending.append(("trash_local", key, lp, repo_path))
+                    continue
                 action = "push"
             elif l == b:
                 action = "pull"
@@ -192,7 +218,7 @@ class Engine:
             if action == "conflict":
                 rep.conflicts.append(key)
                 if not dry_run:
-                    dest = self.conflicts_dir / key.replace("/", "__") / time.strftime("%Y%m%d-%H%M%S")
+                    dest = self.conflicts_dir / time.strftime("%Y%m%d-%H%M%S") / key
                     self._copy(repo_path, dest)
                 action = "push"
             if action == "push":
@@ -217,6 +243,30 @@ class Engine:
                     else:
                         self._copy(repo_path, lp)
                     state[key] = r
+        if pending:
+            limit = max(10, int(0.2 * tracked))
+            if len(pending) > limit and not self.allow_mass_delete:
+                rep.blocked.append(("*", [f"mass deletion blocked: {len(pending)} files "
+                                          "(re-run with --allow-mass-delete if intended)"]))
+            else:
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                for kind, key, lp, repo_path in pending:
+                    if kind == "delete_remote":
+                        rep.deleted.append(key)
+                        if not dry_run:
+                            repo_path.unlink(missing_ok=True)
+                            self._prune_empty(repo_path.parent)
+                            state.pop(key, None)
+                    else:
+                        rep.trashed.append(key)
+                        if not dry_run:
+                            dest = self.trash_dir / stamp / key
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.move(str(lp), str(dest))
+                            state.pop(key, None)
         if not dry_run:
+            universe = set(local) | repo_keys
+            for stale in [k for k in state if k not in universe]:
+                del state[stale]
             self._pending_state = state
         return rep
