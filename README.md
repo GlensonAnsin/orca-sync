@@ -51,6 +51,26 @@ Imported Codex sessions are plain files; whether Codex lists them without rescan
 real second device. OpenCode sessions are **not** synced (they live in a SQLite database that also holds
 credentials); see `docs/superpowers/notes/opencode-sessions.md`.
 
+## Setup, autostart and status
+```
+python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --project myapp=C:\path\to\myapp
+python -m orca_sync setup ... --yes            # perform the first real sync and install autostart
+python -m orca_sync autostart status|install|uninstall
+python -m orca_sync status [--check]
+```
+`setup` is a dry run until you pass `--yes`. Autostart needs no admin rights: a hidden launcher in the
+Windows Startup folder, a LaunchAgent on macOS, a systemd user unit (or XDG autostart) on Linux. The watcher
+holds a lock, so only one copy runs, and logs to `~/.orca-sync/watch.log`.
+
+## Conflicts, deletions and trash
+- When both devices change the same file, your local version wins; the other version is saved under
+  `~/.orca-sync/conflicts/<time>/...`. Review with `conflicts list|diff KEY|restore KEY|clear`.
+- Deleting a file on one device deletes it on the others, with safeguards: an edit always beats a deletion, files
+  deleted by another device are moved to `~/.orca-sync/trash` (kept 30 days; `trash list|restore KEY|purge`),
+  nothing is deleted if an agent's folder is missing, and more than `max(10, 20% of tracked files)` deletions in one
+  run are blocked unless you pass `sync --allow-mass-delete`. Files you delete yourself stay recoverable from the
+  sync repo's git history.
+
 ## Cross-OS notes
 - Project IDs and git URLs are shared; local clone locations are per device (`device.json`, never synced).
 - Files are stored byte for byte (`core.autocrlf=false`, `.gitattributes` with `* -text`).
@@ -60,5 +80,5 @@ credentials); see `docs/superpowers/notes/opencode-sessions.md`.
 
 ## Notes
 - Only an allowlist is synced; credentials/keys are never included, and a secret scan blocks pushes.
-- Deleted files are not propagated yet. Conflicts: local wins, other version kept in `~\.orca-sync\conflicts`.
+- Sessions are never deleted by sync; only config files follow deletions (see above).
 - Tests: `python -m unittest discover -s tests -v`

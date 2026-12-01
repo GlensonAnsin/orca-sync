@@ -26,9 +26,14 @@ def handler(name):
 def _print_report(rep, dry_run: bool) -> None:
     tag = "[dry-run] " if dry_run else ""
     print(f"{tag}pushed {len(rep.pushed)}, pulled {len(rep.pulled)}, "
+          f"deleted {len(rep.deleted)}, trashed {len(rep.trashed)}, "
           f"conflicts {len(rep.conflicts)}, blocked {len(rep.blocked)}")
     for key in rep.conflicts:
         print(f"  conflict (local kept, other version saved to conflicts dir): {key}")
+    for key in rep.deleted:
+        print(f"  deleted from the sync repo (you deleted it here): {key}")
+    for key in rep.trashed:
+        print(f"  moved to trash (deleted on another device): {key}")
     for key, why in rep.blocked:
         print(f"  BLOCKED ({', '.join(why)}): {key}")
 
@@ -67,7 +72,8 @@ def cmd_add_project(paths, a):
 
 @handler("sync")
 def cmd_sync(paths, a):
-    _print_report(sync_once(paths, dry_run=a.dry_run), a.dry_run)
+    _print_report(sync_once(paths, dry_run=a.dry_run, allow_mass_delete=a.allow_mass_delete),
+                  a.dry_run)
 
 
 @handler("bootstrap")
@@ -176,6 +182,21 @@ def _need_key(a):
         raise RuntimeError(f"`{a.cmd} {a.action}` needs a KEY (see `{a.cmd} list`)")
 
 
+@handler("trash")
+def cmd_trash(paths, a):
+    from . import trash
+    if a.action == "list":
+        entries = trash.list_entries(paths)
+        for e in entries:
+            print(f"{e.stamp}  {e.key}")
+        print(f"{len(entries)} file(s) in trash")
+    elif a.action == "restore":
+        _need_key(a)
+        print(f"restored {trash.restore(paths, a.key, a.at)} (the next sync republishes it)")
+    else:
+        print(f"removed {trash.purge(paths, a.older_than)} file(s)")
+
+
 # <<handlers>>
 
 
@@ -202,6 +223,7 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("sync")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--allow-mass-delete", action="store_true")
 
     sub.add_parser("bootstrap")
 
@@ -233,6 +255,12 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("conflicts")
     p.add_argument("action", choices=["list", "diff", "restore", "clear"])
+    p.add_argument("key", nargs="?")
+    p.add_argument("--at")
+    p.add_argument("--older-than", type=int, dest="older_than")
+
+    p = sub.add_parser("trash")
+    p.add_argument("action", choices=["list", "restore", "purge"])
     p.add_argument("key", nargs="?")
     p.add_argument("--at")
     p.add_argument("--older-than", type=int, dest="older_than")

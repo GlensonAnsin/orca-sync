@@ -3,11 +3,12 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import gitops, status
+from . import gitops, status, trash
 from .engine import Engine, Report
 from .pathmap import Device, Manifest, PathMapper, Project
 
 BRANCH = "main"
+TRASH_KEEP_DAYS = 30
 
 
 @dataclass
@@ -106,6 +107,10 @@ def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = Fal
             continue
         engine.save_state()
         status.record_config(paths, report)
+        try:
+            trash.purge(paths, older_than_days=TRASH_KEEP_DAYS)
+        except OSError:
+            pass
         return report
     raise last_error
 
