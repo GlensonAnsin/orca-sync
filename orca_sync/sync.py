@@ -102,7 +102,8 @@ def detect_remote(path: str) -> str:
 
 
 def build_engine(paths: Paths, allow_mass_delete: bool = False) -> Engine:
-    mapper = PathMapper(Manifest.load(paths.manifest), Device.load(paths.device))
+    device = Device.load(paths.device)
+    mapper = PathMapper(Manifest.load(paths.manifest).active(device), device)
     return Engine(paths.claude_home, paths.repo, paths.state, paths.conflicts, mapper,
                   agents=paths.agents, trash_dir=paths.trash_dir,
                   allow_mass_delete=allow_mass_delete)
@@ -135,8 +136,8 @@ def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = Fal
 def bootstrap(paths: Paths) -> list[str]:
     """Sync, clone any project from the manifest that is missing locally, sync again."""
     sync_once(paths)
-    manifest = Manifest.load(paths.manifest)
     device = Device.load(paths.device)
+    manifest = Manifest.load(paths.manifest).active(device)
     cloned = []
     for pr in manifest.projects:
         target = Path(device.local_path(pr))

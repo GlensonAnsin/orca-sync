@@ -16,6 +16,7 @@ class Project:
     id: str
     remote: str = ""
     branch: str = "main"
+    profiles: list = field(default_factory=list)
 
 
 @dataclass
@@ -32,8 +33,20 @@ class Manifest:
 
     def save(self, path: Path) -> None:
         Path(path).write_text(
-            json.dumps({"projects": [asdict(p) for p in self.projects]}, indent=2) + "\n",
+            json.dumps({"projects": [self._dump(p) for p in self.projects]}, indent=2) + "\n",
             encoding="utf-8")
+
+    @staticmethod
+    def _dump(p: Project) -> dict:
+        d = asdict(p)
+        if not d["profiles"]:          # keep the file readable by devices that predate profiles
+            del d["profiles"]
+        return d
+
+    def active(self, device) -> "Manifest":
+        dev = set(getattr(device, "profiles", []) or [])
+        return Manifest([p for p in self.projects
+                         if not dev or not p.profiles or dev.intersection(p.profiles)])
 
     def get(self, pid: str):
         return next((p for p in self.projects if p.id == pid), None)
@@ -53,18 +66,20 @@ class Device:
     device_id: str = ""
     max_age_days: int = 60
     notify: bool = True
+    profiles: list = field(default_factory=list)
 
     @classmethod
     def load(cls, path: Path) -> "Device":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(data["base_dir"], data.get("overrides", {}),
-                   data.get("device_id", ""), data.get("max_age_days", 60), data.get("notify", True))
+                   data.get("device_id", ""), data.get("max_age_days", 60), data.get("notify", True),
+                   data.get("profiles", []))
 
     def save(self, path: Path) -> None:
         Path(path).write_text(
             json.dumps({"base_dir": self.base_dir, "overrides": self.overrides,
                         "device_id": self.device_id, "max_age_days": self.max_age_days,
-                        "notify": self.notify},
+                        "notify": self.notify, "profiles": self.profiles},
                        indent=2) + "\n",
             encoding="utf-8")
 

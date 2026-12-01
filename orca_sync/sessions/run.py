@@ -24,6 +24,7 @@ def build_adapters(paths, manifest, device, mapper) -> list:
 def sessions_sync(paths, dry_run=False, now=None, quiet_secs=30):
     manifest = Manifest.load(paths.manifest)
     device = load_device(paths)
+    manifest = manifest.active(device)
     mapper = PathMapper(manifest, device)
     adapters = build_adapters(paths, manifest, device, mapper)
     exp = export_all(adapters, paths.exchange, paths.tmp_dir, device.device_id, manifest,

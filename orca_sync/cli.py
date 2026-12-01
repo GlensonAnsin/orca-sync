@@ -67,7 +67,7 @@ def cmd_init(paths, a):
 @handler("add-project")
 def cmd_add_project(paths, a):
     remote = a.remote or (detect_remote(a.path) if a.path else "")
-    add_project(paths, Project(a.id, remote, a.branch), a.path)
+    add_project(paths, Project(a.id, remote, a.branch, profiles=a.profile or []), a.path)
     print(f"added {a.id} (remote: {remote or 'none'})")
 
 
@@ -300,6 +300,17 @@ def cmd_restore(paths, a):
           if n and not a.dry_run else f"{n} file(s) {'would be ' if a.dry_run else ''}restored")
 
 
+@handler("profile")
+def cmd_profile(paths, a):
+    from . import profiles
+    if not paths.device.is_file():
+        raise RuntimeError("not initialised: run `init` (or `setup`) first")
+    if a.action == "set":
+        profiles.set_device_profiles(paths, a.names)
+    for line in profiles.describe(paths):
+        print(line)
+
+
 # <<handlers>>
 
 
@@ -323,6 +334,7 @@ def main(argv=None) -> int:
     p.add_argument("--path")
     p.add_argument("--remote")
     p.add_argument("--branch", default="main")
+    p.add_argument("--profile", action="append", help="only devices with this profile sync the project (repeatable)")
 
     p = sub.add_parser("sync")
     p.add_argument("--dry-run", action="store_true")
@@ -396,6 +408,10 @@ def main(argv=None) -> int:
     p.add_argument("--key")
     p.add_argument("--all", action="store_true")
     p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("profile")
+    p.add_argument("action", choices=["show", "set"])
+    p.add_argument("names", nargs="*", help="profile names for `set` (none = take everything)")
 
     # <<parsers>>
 
