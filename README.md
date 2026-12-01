@@ -48,6 +48,16 @@ Not sure what to do next? Run `python -m orca_sync` with nothing after it. It lo
 ### Guide 1: Set up your first device
 You need Python 3.12+, Git, and the [GitHub CLI](https://cli.github.com/) (`gh`) signed in.
 
+**One command installs whatever is missing** and skips what you already have:
+```
+python -m orca_sync install-prereqs          # shows what it would install
+python -m orca_sync install-prereqs --yes    # installs it
+```
+It uses `winget` on Windows, `brew` on macOS, or `apt-get`/`dnf`/`pacman`/`zypper` on Linux, and reminds you to run
+`gh auth login` if GitHub is not signed in yet. Add `--syncthing` to include Syncthing (Guide 3). Because orca-sync
+itself is a Python program, a brand-new computer needs Python and Git once, by hand, to download it; after that this
+command covers the rest.
+
 1. **Make a private repo** to hold your settings. It must be private; orca-sync refuses to use a public one.
    ```
    gh repo create orca-sync-config --private
@@ -263,6 +273,7 @@ grouped list.
 | `health-task install \| uninstall \| status` | Hourly health check |
 | `autostart install \| uninstall \| status` | Starts syncing at login |
 | `agents` | Lists the AI agents and what is synced |
+| `install-prereqs [--yes] [--syncthing]` | Installs Git, GitHub CLI and Python 3.12+ if missing; skips what is installed (a dry run until `--yes`) |
 | `install-syncthing [--yes]` | Installs Syncthing with your package manager (a dry run until `--yes`) |
 </details>
 
