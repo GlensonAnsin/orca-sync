@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from . import autostart as autostart_mod
-from . import notify
+from . import notify, ui, views
 from .agents.spec import load_specs
 from .doctor import run_doctor
 from .logfile import make_logger
@@ -64,31 +64,42 @@ def _install_autostart(paths) -> str:
 @handler("init")
 def cmd_init(paths, a):
     init_repo(paths, a.remote, a.base_dir, check_private=not a.skip_private_check)
-    print(f"initialised {paths.root}")
+    print(views.message("ok", f"initialised {paths.root}") if ui.rich() else f"initialised {paths.root}")
 
 
 @handler("add-project")
 def cmd_add_project(paths, a):
     remote = a.remote or (detect_remote(a.path) if a.path else "")
     add_project(paths, Project(a.id, remote, a.branch, profiles=a.profile or []), a.path)
-    print(f"added {a.id} (remote: {remote or 'none'})")
+    text = f"added {a.id} (remote: {remote or 'none'})"
+    print(views.message("ok", text) if ui.rich() else text)
 
 
 @handler("sync")
 def cmd_sync(paths, a):
-    _print_report(sync_once(paths, dry_run=a.dry_run, allow_mass_delete=a.allow_mass_delete),
-                  a.dry_run)
+    with ui.working("syncing config"):
+        rep = sync_once(paths, dry_run=a.dry_run, allow_mass_delete=a.allow_mass_delete)
+    if ui.rich():
+        print("\n".join(views.report_view(rep, a.dry_run)))
+    else:
+        _print_report(rep, a.dry_run)
 
 
 @handler("bootstrap")
 def cmd_bootstrap(paths, a):
-    cloned = bootstrap(paths)
-    print("cloned: " + (", ".join(cloned) or "nothing new"))
+    with ui.working("syncing and cloning projects"):
+        cloned = bootstrap(paths)
+    text = "cloned: " + (", ".join(cloned) or "nothing new")
+    print(views.message("ok", text) if ui.rich() else text)
 
 
 @handler("sessions-sync")
 def cmd_sessions_sync(paths, a):
-    exp, imp = sessions_sync(paths, dry_run=a.dry_run)
+    with ui.working("syncing sessions"):
+        exp, imp = sessions_sync(paths, dry_run=a.dry_run)
+    if ui.rich():
+        print("\n".join(views.sessions_view(exp, imp, a.dry_run)))
+        return
     tag = "[dry-run] " if a.dry_run else ""
     print(f"{tag}exported {len(exp.exported)}, created {len(imp.created)}, "
           f"extended {len(imp.extended)}, forked {len(imp.forked)}, "
@@ -121,11 +132,13 @@ def cmd_agents(paths, a):
 
 @handler("doctor")
 def cmd_doctor(paths, a):
-    ok = True
-    for good, msg in run_doctor(paths):
-        print(("[ok]   " if good else "[todo] ") + msg)
-        ok = ok and good
-    return 0 if ok else 1
+    results = run_doctor(paths)
+    if ui.rich():
+        print("\n".join(views.doctor_view(results)))
+    else:
+        for good, msg in results:
+            print(("[ok]   " if good else "[todo] ") + msg)
+    return 0 if all(good for good, _ in results) else 1
 
 
 @handler("autostart")
@@ -145,6 +158,8 @@ def cmd_autostart(paths, a):
 
 @handler("setup")
 def cmd_setup(paths, a):
+    if ui.rich():
+        print("\n".join(ui.banner()) + "\n")
     return run_setup(paths, remote=a.remote or "", projects=a.project or [], base_dir=a.base_dir,
                      skip_private_check=a.skip_private_check, autostart=not a.no_autostart,
                      yes=a.yes, auto_projects=a.auto_projects, install_autostart=_install_autostart)
@@ -154,11 +169,15 @@ def cmd_setup(paths, a):
 def cmd_status(paths, a):
     from . import status
     info = status.build_status(paths)
-    for line in status.format_status(info):
-        print(line)
-    if a.check:
-        for line in status.check_pending(paths):
+    if ui.rich():
+        pending = status.check_pending(paths) if a.check else None
+        print("\n".join(views.status_view(info, pending)))
+    else:
+        for line in status.format_status(info):
             print(line)
+        if a.check:
+            for line in status.check_pending(paths):
+                print(line)
     return 1 if status.needs_attention(info) else 0
 
 
@@ -167,9 +186,14 @@ def cmd_conflicts(paths, a):
     from . import conflicts
     if a.action == "list":
         entries = conflicts.list_entries(paths)
-        for e in entries:
-            flag = "differs" if conflicts.differs(paths, e) else "same as local"
-            print(f"{e.stamp}  {e.key}  [{flag}]")
+        if ui.rich():
+            print("\n".join(views.entries_view(
+                entries, lambda e: ui.paint("differs", "yellow") if conflicts.differs(paths, e)
+                else ui.paint("same as local", "gray"))))
+        else:
+            for e in entries:
+                flag = "differs" if conflicts.differs(paths, e) else "same as local"
+                print(f"{e.stamp}  {e.key}  [{flag}]")
         print(f"{len(entries)} saved conflict copy/copies")
     elif a.action == "diff":
         _need_key(a)
@@ -191,8 +215,11 @@ def cmd_trash(paths, a):
     from . import trash
     if a.action == "list":
         entries = trash.list_entries(paths)
-        for e in entries:
-            print(f"{e.stamp}  {e.key}")
+        if ui.rich():
+            print("\n".join(views.entries_view(entries)))
+        else:
+            for e in entries:
+                print(f"{e.stamp}  {e.key}")
         print(f"{len(entries)} file(s) in trash")
     elif a.action == "restore":
         _need_key(a)
@@ -210,8 +237,11 @@ def cmd_projects(paths, a):
         raise RuntimeError("not initialised: run `init` (or `setup`) first")
     cands = discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
     if a.action == "discover":
-        for line in format_candidates(cands):
-            print(line)
+        if ui.rich():
+            print("\n".join(views.candidates_view(cands)))
+        else:
+            for line in format_candidates(cands):
+                print(line)
         print(f"{len(cands)} candidate(s), {sum(1 for c in cands if not c.registered)} not registered")
         return
     if not a.all and not a.only:
@@ -252,8 +282,11 @@ def cmd_health(paths, a):
 
     def once():
         checks = health.run_health(paths)
-        for line in health.format_checks(checks):
-            print(line)
+        if ui.rich():
+            print("\n".join(views.health_view(checks)))
+        else:
+            for line in health.format_checks(checks):
+                print(line)
         if a.notify:
             health.notify_if_needed(paths, checks)
         return health.overall(checks)
@@ -285,8 +318,12 @@ def cmd_health_task(paths, a):
 def cmd_backups(paths, a):
     from . import backups
     if a.action == "list":
-        for b in backups.list_backups(paths, a.limit):
-            print(f"{b.commit[:10]}  {b.when}  {b.files:>3} file(s)  {b.subject}")
+        items = backups.list_backups(paths, a.limit)
+        if ui.rich():
+            print("\n".join(views.backups_view(items)))
+        else:
+            for b in items:
+                print(f"{b.commit[:10]}  {b.when}  {b.files:>3} file(s)  {b.subject}")
     else:
         print(f"snapshot created and pushed: {backups.snapshot(paths, a.name or '')}")
 
@@ -319,6 +356,9 @@ def cmd_search(paths, a):
     from . import session_search
     hits = session_search.search(paths, a.query, regex=a.regex, agent=a.agent, project=a.project,
                                  since_days=a.since, limit=a.limit, context=a.context)
+    if ui.rich():
+        print("\n".join(views.search_view(hits, a.query, a.regex, a.limit)))
+        return
     for line in session_search.format_hits(hits):
         print(line)
     print(f"{len(hits)} match(es)" + (" (limit reached)" if len(hits) >= a.limit else ""))
@@ -469,5 +509,5 @@ def main(argv=None) -> int:
         paths = build_paths(a)
         return HANDLERS[a.cmd](paths, a) or 0
     except (RuntimeError, subprocess.CalledProcessError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(views.error(str(e)) if ui.rich(sys.stderr) else f"error: {e}", file=sys.stderr)
         return 1
