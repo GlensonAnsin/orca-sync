@@ -311,6 +311,16 @@ def cmd_profile(paths, a):
         print(line)
 
 
+@handler("search")
+def cmd_search(paths, a):
+    from . import session_search
+    hits = session_search.search(paths, a.query, regex=a.regex, agent=a.agent, project=a.project,
+                                 since_days=a.since, limit=a.limit, context=a.context)
+    for line in session_search.format_hits(hits):
+        print(line)
+    print(f"{len(hits)} match(es)" + (" (limit reached)" if len(hits) >= a.limit else ""))
+
+
 # <<handlers>>
 
 
@@ -412,6 +422,15 @@ def main(argv=None) -> int:
     p = sub.add_parser("profile")
     p.add_argument("action", choices=["show", "set"])
     p.add_argument("names", nargs="*", help="profile names for `set` (none = take everything)")
+
+    p = sub.add_parser("search")
+    p.add_argument("query")
+    p.add_argument("--regex", action="store_true")
+    p.add_argument("--agent", choices=["claude", "codex"])
+    p.add_argument("--project")
+    p.add_argument("--since", type=int, help="only sessions modified in the last N days")
+    p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--context", type=int, default=80)
 
     # <<parsers>>
 
