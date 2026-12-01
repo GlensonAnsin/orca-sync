@@ -17,6 +17,7 @@ class ImportReport:
     forked: list = field(default_factory=list)
     skipped_live: list = field(default_factory=list)
     skipped_unknown: list = field(default_factory=list)
+    errors: list = field(default_factory=list)
 
 
 def relation(local_lines, incoming_lines) -> str:

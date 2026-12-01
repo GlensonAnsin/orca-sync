@@ -46,7 +46,10 @@ def build_paths(a) -> Paths:
     if a.session_agents:
         session_agents = tuple(x.strip() for x in a.session_agents.split(",") if x.strip())
     else:
-        session_agents = ("claude", "codex") if (codex_home / "sessions").is_dir() else ("claude",)
+        from .sessions import opencode as _oc
+        agents = (["claude"] + (["codex"] if (codex_home / "sessions").is_dir() else [])
+                  + (["opencode"] if _oc.find_command() else []))
+        session_agents = tuple(agents)
     return Paths(Path(a.claude_home), root, Path(a.exchange) if a.exchange else None,
                  agents=specs, session_agents=session_agents,
                  codex_home=codex_home if a.codex_home else None)
