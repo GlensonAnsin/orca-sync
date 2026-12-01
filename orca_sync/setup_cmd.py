@@ -50,7 +50,7 @@ def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=
         from .projects_discover import discover, format_candidates
         from .sync import add_projects
         found = [c for c in discover(paths, Manifest.load(paths.manifest), Device.load(paths.device))
-                 if not c.registered]
+                 if not c.registered and not c.excluded]
         for line in format_candidates(found):
             out("  found: " + line)
         if found:
