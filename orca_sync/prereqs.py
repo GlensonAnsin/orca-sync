@@ -2,6 +2,7 @@
 system's package manager, and skip what is already there."""
 import shutil
 import subprocess
+from . import procs
 import sys
 
 MIN_PYTHON = (3, 12)
@@ -68,7 +69,7 @@ def _gh_signed_in(which=shutil.which, runner=None) -> bool:
     if not which("gh"):
         return False
     try:
-        return (runner or (lambda argv: subprocess.run(argv, capture_output=True).returncode))(["gh", "auth", "status"]) == 0
+        return (runner or (lambda argv: procs.run(argv, capture_output=True).returncode))(["gh", "auth", "status"]) == 0
     except OSError:
         return False
 

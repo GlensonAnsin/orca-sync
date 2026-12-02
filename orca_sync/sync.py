@@ -1,5 +1,6 @@
 """Orchestration: fetch -> merge -> commit -> push, plus new-device bootstrap."""
 import subprocess
+from . import procs
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def add_projects(paths: Paths, items) -> None:
 
 
 def detect_remote(path: str) -> str:
-    r = subprocess.run(["git", "-C", path, "remote", "get-url", "origin"],
+    r = procs.run(["git", "-C", path, "remote", "get-url", "origin"],
                        capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
 
@@ -168,7 +169,7 @@ def clone_missing(paths: Paths, strict: bool = True):
         target = Path(device.local_path(pr))
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            subprocess.run(["git", "clone", "--branch", pr.branch, pr.remote, str(target)],
+            procs.run(["git", "clone", "--branch", pr.branch, pr.remote, str(target)],
                            check=True, capture_output=True, text=True)
             cloned.append(pr.id)
         except subprocess.CalledProcessError as e:

@@ -1,5 +1,6 @@
 """OS-native desktop notifications. Never fatal."""
 import subprocess
+from . import procs
 import time
 from xml.sax.saxutils import escape as xml_escape
 
@@ -35,7 +36,7 @@ def toast_command(system: str, title: str, message: str) -> list:
 
 
 def _default_runner(argv) -> int:
-    return subprocess.run(argv, capture_output=True, timeout=15).returncode
+    return procs.run(argv, capture_output=True, timeout=15).returncode
 
 
 def send(title: str, message: str, system=None, runner=None) -> bool:

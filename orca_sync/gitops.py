@@ -1,5 +1,6 @@
 """Thin wrappers over git and gh."""
 import subprocess
+from . import procs
 from pathlib import Path
 
 IDENT = ["-c", "user.name=orca-sync", "-c", "user.email=orca-sync@localhost"]
@@ -10,7 +11,7 @@ class PushRejected(RuntimeError):
 
 
 def _git(repo, *args, check=True):
-    return subprocess.run(["git", "-C", str(repo), *args],
+    return procs.run(["git", "-C", str(repo), *args],
                           capture_output=True, text=True, check=check)
 
 
@@ -18,7 +19,7 @@ def clone_or_init(remote: str, repo: Path, branch: str = "main") -> None:
     repo = Path(repo)
     if not (repo / ".git").exists():
         repo.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "-c", "core.autocrlf=false", remote, str(repo)],
+        procs.run(["git", "clone", "-c", "core.autocrlf=false", remote, str(repo)],
                        check=True, capture_output=True, text=True)
         _git(repo, "checkout", "-B", branch)
     ensure_exact_bytes(repo)
@@ -55,7 +56,7 @@ def assert_private(remote: str) -> None:
     if Path(remote).exists():  # local path (tests, bare repos)
         return
     try:
-        r = subprocess.run(
+        r = procs.run(
             ["gh", "repo", "view", remote, "--json", "isPrivate", "-q", ".isPrivate"],
             capture_output=True, text=True)
     except FileNotFoundError:

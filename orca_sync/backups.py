@@ -2,6 +2,7 @@
 import re
 import shutil
 import subprocess
+from . import procs
 import time
 from dataclasses import dataclass
 
@@ -26,7 +27,7 @@ class RestoreItem:
 
 
 def _git(paths, *args, check=True, binary=False):
-    r = subprocess.run(["git", "-C", str(paths.repo), *args], capture_output=True, check=False)
+    r = procs.run(["git", "-C", str(paths.repo), *args], capture_output=True, check=False)
     if check and r.returncode != 0:
         raise RuntimeError(r.stderr.decode("utf-8", "replace").strip() or "git failed")
     return r.stdout if binary else r.stdout.decode("utf-8", "replace")
@@ -62,7 +63,7 @@ def resolve(paths, spec: str) -> str:
         if not sha:
             raise RuntimeError(f"no sync commit exists before {spec}")
         return sha
-    r = subprocess.run(["git", "-C", str(paths.repo), "rev-parse", "--verify", f"{spec}^{{commit}}"],
+    r = procs.run(["git", "-C", str(paths.repo), "rev-parse", "--verify", f"{spec}^{{commit}}"],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"unknown snapshot, commit or date: {spec}")
@@ -75,7 +76,7 @@ def _keys_at(paths, commit: str) -> list:
 
 
 def _content_at(paths, commit: str, key: str):
-    r = subprocess.run(["git", "-C", str(paths.repo), "show", f"{commit}:{key}"], capture_output=True)
+    r = procs.run(["git", "-C", str(paths.repo), "show", f"{commit}:{key}"], capture_output=True)
     return r.stdout if r.returncode == 0 else None
 
 

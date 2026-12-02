@@ -4,6 +4,7 @@ import os
 import shlex
 import shutil
 import subprocess
+from . import procs
 from pathlib import Path
 
 from . import gitops
@@ -78,7 +79,7 @@ class AgeCodec:
     @staticmethod
     def _run(argv, data):
         try:
-            r = subprocess.run(argv, input=data, capture_output=True, timeout=120)
+            r = procs.run(argv, input=data, capture_output=True, timeout=120)
         except FileNotFoundError:
             raise RuntimeError(f"the age program was not found. {_INSTALL}")
         except subprocess.TimeoutExpired:
@@ -128,7 +129,7 @@ def init_key(paths) -> str:
     if not keygen:
         raise RuntimeError(f"age-keygen was not found. {_INSTALL}")
     paths.root.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run([*keygen, "-o", str(paths.identity_file)], capture_output=True, text=True)
+    r = procs.run([*keygen, "-o", str(paths.identity_file)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("age-keygen failed: " + r.stderr.strip())
     try:

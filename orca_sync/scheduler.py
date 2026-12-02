@@ -1,5 +1,6 @@
 """Hourly per-user scheduled run of `orca_sync health --notify`. No administrator rights."""
 import subprocess
+from . import procs
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -64,7 +65,7 @@ def build_sched_plan(system, home, appdata, python, python_w, args, root, cwd, u
 
 def _default_runner(argv) -> int:
     try:
-        return subprocess.run(argv, capture_output=True).returncode
+        return procs.run(argv, capture_output=True).returncode
     except FileNotFoundError:
         return 127
 

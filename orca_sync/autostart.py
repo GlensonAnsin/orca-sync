@@ -4,6 +4,7 @@ import platform
 import shlex
 import shutil
 import subprocess
+from . import procs
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -118,7 +119,7 @@ def build_plan(system, home, appdata, python, python_w, args, log_path, uid=0,
 
 def _default_runner(argv) -> int:
     try:
-        return subprocess.run(argv, capture_output=True).returncode
+        return procs.run(argv, capture_output=True).returncode
     except FileNotFoundError:
         return 127
 

@@ -5,6 +5,7 @@ import os
 import shlex
 import shutil
 import subprocess
+from .. import procs
 import time
 from pathlib import Path
 
@@ -33,7 +34,7 @@ class Client:
 
     def _run(self, argv, cwd):
         try:
-            r = subprocess.run(argv, cwd=cwd, env=self.env, capture_output=True, timeout=120)
+            r = procs.run(argv, cwd=cwd, env=self.env, capture_output=True, timeout=120)
             return r.returncode, r.stdout, r.stderr
         except (OSError, subprocess.TimeoutExpired) as e:
             return 127, b"", str(e).encode()

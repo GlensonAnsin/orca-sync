@@ -1,5 +1,6 @@
 """`orca_sync health`: is sync actually working?"""
 import subprocess
+from . import procs
 import tempfile
 import time
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ def _remote_probe(paths):
     if not (paths.repo / ".git").exists():
         return True, "no sync repo yet"
     try:
-        r = subprocess.run(["git", "-C", str(paths.repo), "ls-remote", "--exit-code", "origin", "HEAD"],
+        r = procs.run(["git", "-C", str(paths.repo), "ls-remote", "--exit-code", "origin", "HEAD"],
                            capture_output=True, text=True, timeout=15)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"cannot reach the remote ({type(e).__name__})"
