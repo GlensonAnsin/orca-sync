@@ -24,3 +24,21 @@ class MarkerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SessionDiscoveryTests(unittest.TestCase):
+    def test_a_folder_known_only_from_claude_sessions_is_discovered(self):
+        import json
+        from orca_sync.pathmap import Device, Manifest
+        from orca_sync.projects_discover import discover
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            remote = make_remote(tmp)
+            paths = make_device(tmp, "a", remote)
+            paths.codex_home = tmp / "codex"
+            proj = tmp / "work" / "stillwave"
+            proj.mkdir(parents=True)
+            write(paths.claude_home / "projects" / "enc" / "s1.jsonl",
+                  json.dumps({"type": "mode"}) + "\n" + json.dumps({"cwd": str(proj)}) + "\n")
+            cands = discover(paths, Manifest.load(paths.manifest), Device.load(paths.device), home=tmp / "nohome")
+            self.assertIn("stillwave", [c.id for c in cands])

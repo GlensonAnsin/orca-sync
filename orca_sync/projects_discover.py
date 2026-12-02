@@ -44,6 +44,38 @@ def claude_json_paths(claude_home) -> list:
     return []
 
 
+def claude_session_paths(claude_home, per_dir=40) -> list:
+    """Folders Claude has actually been used in, read from each session's recorded cwd."""
+    base = Path(claude_home) / "projects"
+    out = []
+    if not base.is_dir():
+        return out
+    for d in sorted(base.iterdir()):
+        if not d.is_dir():
+            continue
+        files = sorted(d.glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)[:3]
+        for f in files:
+            cwd = ""
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    for i, line in enumerate(fh):
+                        if i >= per_dir:
+                            break
+                        if '"cwd"' in line:
+                            try:
+                                cwd = json.loads(line).get("cwd") or ""
+                            except ValueError:
+                                cwd = ""
+                            if cwd:
+                                break
+            except OSError:
+                continue
+            if cwd:
+                out.append(cwd)
+                break
+    return out
+
+
 def codex_paths(codex_home) -> list:
     out = []
     home = Path(codex_home)
@@ -87,6 +119,8 @@ def discover(paths, manifest, device, home=None) -> list:
         e["sources"].add(source)
 
     for p in claude_json_paths(paths.claude_home):
+        add(p, "claude")
+    for p in claude_session_paths(paths.claude_home):
         add(p, "claude")
     for p in codex_paths(paths.codex):
         add(p, "codex")
