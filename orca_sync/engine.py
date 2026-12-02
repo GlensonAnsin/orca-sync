@@ -142,7 +142,7 @@ class Engine:
             root = self.repo / top
             if root.is_dir():
                 keys |= {p.relative_to(self.repo).as_posix()
-                         for p in root.rglob("*") if p.is_file()}
+                         for p in root.rglob("*") if p.is_file() and p.name != ".orca-project"}
         return keys
 
     # ---- state -------------------------------------------------------

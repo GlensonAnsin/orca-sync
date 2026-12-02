@@ -114,6 +114,19 @@ def build_engine(paths: Paths, allow_mass_delete: bool = False) -> Engine:
                   allow_mass_delete=allow_mass_delete, codec=crypto.get_codec(paths))
 
 
+PROJECT_MARKER = ".orca-project"
+
+
+def _mark_projects(paths: Paths) -> None:
+    """Give every shared project a folder in the repo, even before it has any memory."""
+    device = Device.load(paths.device)
+    for p in Manifest.load(paths.manifest).active(device).projects:
+        marker = paths.repo / "memory" / p.id / PROJECT_MARKER
+        if not marker.exists():
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text("This project is shared by orca-sync.\n", encoding="utf-8")
+
+
 def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = False) -> Report:
     last_error = None
     for _ in range(2):
@@ -123,6 +136,7 @@ def sync_once(paths: Paths, dry_run: bool = False, allow_mass_delete: bool = Fal
         report = engine.run(dry_run=dry_run)
         if dry_run:
             return report
+        _mark_projects(paths)
         try:
             gitops.commit_push(paths.repo, "sync", BRANCH)
         except gitops.PushRejected as e:
