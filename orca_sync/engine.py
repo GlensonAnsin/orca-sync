@@ -258,13 +258,20 @@ class Engine:
                 action = "conflict"
             if action == "conflict":
                 rep.conflicts.append(key)
-                if not dry_run:
-                    dest = self.conflicts_dir / time.strftime("%Y%m%d-%H%M%S") / key
-                    if self.codec.encrypting:
-                        self._write(dest, self._repo_read(repo_path))
-                    else:
-                        self._copy(repo_path, dest)
-                action = "push"
+                dest = self.conflicts_dir / time.strftime("%Y%m%d-%H%M%S") / key
+                if b is None:
+                    # First time this device sees the file: the shared copy wins, so a
+                    # new computer adopts the main setup. Its own version is kept aside.
+                    if not dry_run:
+                        self._copy(lp, dest)
+                    action = "pull"
+                else:
+                    if not dry_run:
+                        if self.codec.encrypting:
+                            self._write(dest, self._repo_read(repo_path))
+                        else:
+                            self._copy(repo_path, dest)
+                    action = "push"
             if action == "push":
                 findings = (scan_text(view.decode("utf-8", errors="ignore"))
                             if transform else scan_file(lp))

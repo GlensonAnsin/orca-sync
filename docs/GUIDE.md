@@ -136,7 +136,7 @@ Nothing is lost silently. Pick the one that matches what happened:
 
 | What happened | What to do |
 |---|---|
-| Two devices changed the same file | Yours won. The other version is saved: `conflicts list`, then `conflicts diff KEY` or `conflicts restore KEY` |
+| Two devices changed the same file | Your newer edit won. The other version is saved: `conflicts list`, then `conflicts diff KEY` or `conflicts restore KEY` |
 | A file vanished after a sync on another device | It is in the trash for 30 days: `trash list`, then `trash restore KEY` |
 | You want last week's settings back | `restore --at 2026-11-24 --all --dry-run` to preview, then without `--dry-run` |
 | You want one file from the past | `restore --at <commit-or-date> --key files/skills/x.md` |
@@ -223,7 +223,7 @@ imported sessions without a rescan still has to be checked on a real second devi
 `docs/superpowers/notes/opencode-sessions.md`.
 
 ## Safety nets
-- **Your local version always wins** a conflict; the other version is saved under `~/.orca-sync/conflicts/<time>/`.
+- **A conflict never loses a version.** On a computer's very first sync the shared copy wins and the computer's own file is saved under `~/.orca-sync/conflicts/<time>/`. After that your latest edit wins and the other version is saved in the same place.
 - **Edits beat deletions.** Files deleted by another device go to `~/.orca-sync/trash` (kept 30 days).
 - **Nothing is deleted** if an agent's folder is missing, and more than `max(10, 20% of tracked files)` deletions in
   one run are blocked unless you pass `sync --allow-mass-delete`.

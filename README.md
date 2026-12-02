@@ -69,7 +69,7 @@ Leave off `--yes` to preview first.
 | I want last week's settings back | `python -m orca_sync restore --at 2026-11-24 --all --dry-run` |
 | Is it set up right? | `python -m orca_sync doctor` |
 
-Nothing is deleted silently. Your local version always wins a conflict, and the other copy is saved.
+Nothing is deleted silently. A computer's first sync never overwrites the shared setup: it takes the shared copy and keeps its own aside. After that, your latest edit wins and the other copy is saved.
 
 ## What it syncs
 
