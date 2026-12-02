@@ -30,7 +30,7 @@ def parse_project(spec: str):
 
 
 def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=False,
-              autostart=True, yes=False, auto_projects=False, out=print, install_autostart=None) -> int:
+              autostart=True, yes=False, auto_projects=False, out=print, install_autostart=None, link_orca=None) -> int:
     out("Checking prerequisites:")
     for ok, msg in prerequisites(paths, remote):
         out(("  [ok]   " if ok else "  [todo] ") + msg)
@@ -78,6 +78,9 @@ def run_setup(paths, *, remote="", projects=(), base_dir="", skip_private_check=
             out(f"  could not download {pid}: {why} (fix the problem, then run `bootstrap`)")
     else:
         out("Nothing was synced. Re-run with --yes to perform the first real sync.")
+    if yes and link_orca is not None:
+        for line in link_orca(paths):
+            out(line)
     if autostart and install_autostart is not None:
         out(install_autostart(paths))
     out("Next: share the exchange folder in Syncthing on every device "

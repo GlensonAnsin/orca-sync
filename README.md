@@ -40,8 +40,9 @@ gh repo create orca-sync-config --private
 python -m orca_sync setup --remote https://github.com/<you>/orca-sync-config.git --auto-projects --yes
 ```
 
-**Done.** Your settings and memory now sync by themselves, and a new computer also downloads your projects.
-Leave off `--yes` to preview first.
+**Done.** Your settings and memory now sync by themselves, and a new computer also downloads your projects and
+adds them to Orca's sidebar (keep Orca open while you run it).
+Leave off `--yes` to preview first. If Orca was closed, open it and run `python -m orca_sync orca-link`.
 
 > **Want your chats synced too?** Syncthing was installed in step 2, but it still needs one setup in its web page.
 > See [Sync chats between computers](#optional) below.

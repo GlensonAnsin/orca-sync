@@ -60,6 +60,7 @@ optional extras
   agents                see which AI agents are synced
   install-prereqs       install Git, GitHub CLI, Python 3.12+ and Syncthing if missing
   install-syncthing     install only Syncthing (needed to sync conversations)
+  orca-link             show your synced projects in Orca's sidebar
 
 plumbing (you rarely need these)
   init, add-project, bootstrap, sessions-sync, watch
@@ -121,12 +122,33 @@ def cmd_sync(paths, a):
         _print_report(rep, a.dry_run)
 
 
+def _orca_lines(paths) -> list:
+    from . import orca_link
+    res = orca_link.link_projects(paths)
+    return [] if res["error"] else orca_link.describe(res)
+
+
+def _link_orca(paths, dry_run=False, quiet=True) -> None:
+    from . import orca_link
+    res = orca_link.link_projects(paths, dry_run=dry_run)
+    if quiet and res["error"]:
+        return
+    for line in orca_link.describe(res, dry_run):
+        print(line)
+
+
+@handler("orca-link")
+def cmd_orca_link(paths, a):
+    _link_orca(paths, dry_run=a.dry_run, quiet=False)
+
+
 @handler("bootstrap")
 def cmd_bootstrap(paths, a):
     with ui.working("syncing and cloning projects"):
         cloned = bootstrap(paths)
     text = "cloned: " + (", ".join(cloned) or "nothing new")
     print(views.message("ok", text) if ui.rich() else text)
+    _link_orca(paths)
 
 
 @handler("sessions-sync")
@@ -198,7 +220,8 @@ def cmd_setup(paths, a):
         print("\n".join(ui.banner()) + "\n")
     return run_setup(paths, remote=a.remote or "", projects=a.project or [], base_dir=a.base_dir,
                      skip_private_check=a.skip_private_check, autostart=not a.no_autostart,
-                     yes=a.yes, auto_projects=a.auto_projects, install_autostart=_install_autostart)
+                     yes=a.yes, auto_projects=a.auto_projects, install_autostart=_install_autostart,
+                     link_orca=_orca_lines)
 
 
 @handler("status")
@@ -582,6 +605,9 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("install-syncthing")
     p.add_argument("--yes", action="store_true", help="actually install (otherwise a dry run)")
+
+    p = sub.add_parser("orca-link")
+    p.add_argument("--dry-run", action="store_true")
 
     # <<parsers>>
 
