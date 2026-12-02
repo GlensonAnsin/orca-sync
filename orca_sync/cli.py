@@ -312,6 +312,16 @@ def cmd_projects(paths, a):
             print("From now on its memory and chats are neither sent to nor taken from other devices. "
                   "Anything already shared before stays where it is.")
         return
+    if a.action == "remove":
+        from .sync import remove_projects
+        if not a.ids:
+            raise RuntimeError("`projects remove` needs at least one project ID (see `projects list`)")
+        gone = remove_projects(paths, a.ids)
+        text = (f"{', '.join(gone)}: no longer synced" if gone else "nothing changed")
+        print(views.message("ok", text) if ui.rich() else text)
+        if gone:
+            print("This applies to all your computers. Saved memory stays in the repo and no files were deleted.")
+        return
     if a.action == "list":
         from . import profiles
         for line in profiles.describe(paths):
@@ -552,8 +562,8 @@ def main(argv=None) -> int:
     p.add_argument("--older-than", type=int, dest="older_than")
 
     p = sub.add_parser("projects")
-    p.add_argument("action", choices=["discover", "add", "exclude", "include", "list"])
-    p.add_argument("ids", nargs="*", help="project IDs for exclude / include")
+    p.add_argument("action", choices=["discover", "add", "exclude", "include", "remove", "list"])
+    p.add_argument("ids", nargs="*", help="project IDs for exclude / include / remove")
     p.add_argument("--all", action="store_true")
     p.add_argument("--only")
     p.add_argument("--dry-run", action="store_true")

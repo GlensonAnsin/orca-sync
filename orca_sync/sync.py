@@ -85,6 +85,24 @@ def add_project(paths: Paths, project: Project, local_path: str | None = None) -
     gitops.commit_push(paths.repo, f"manifest: add {project.id}", BRANCH)
 
 
+def remove_projects(paths: Paths, ids) -> list:
+    """Stop sharing projects on every device. Their saved memory stays in the repo; no files are deleted."""
+    gitops.fetch_reset(paths.repo, BRANCH)
+    gitops.ensure_exact_bytes(paths.repo)
+    manifest = Manifest.load(paths.manifest)
+    gone = [i for i in ids if manifest.get(i)]
+    if not gone:
+        return []
+    manifest.projects = [p for p in manifest.projects if p.id not in gone]
+    manifest.save(paths.manifest)
+    device = Device.load(paths.device)
+    for i in gone:
+        device.overrides.pop(i, None)
+    device.save(paths.device)
+    gitops.commit_push(paths.repo, f"manifest: remove {', '.join(gone)}", BRANCH)
+    return gone
+
+
 def add_projects(paths: Paths, items) -> None:
     """Register several projects with a single manifest commit. items: [(Project, local_path|None)]."""
     gitops.fetch_reset(paths.repo, BRANCH)

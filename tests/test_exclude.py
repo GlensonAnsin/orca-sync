@@ -197,3 +197,28 @@ class SetupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoveTests(unittest.TestCase):
+    def test_remove_unregisters_everywhere_without_deleting_any_file(self):
+        from orca_sync.sync import remove_projects
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            remote = make_remote(tmp)
+            a = make_device(tmp, "a", remote)
+            b = make_device(tmp, "b", remote)
+            add_project(a, Project("gone"))
+            add_project(a, Project("kept"))
+            enc = encode_path(str(tmp / "a" / "projects" / "gone"))
+            note = a.claude_home / "projects" / enc / "memory" / "MEMORY.md"
+            write(note, "remember")
+            sync_once(a)
+            sync_once(b)
+            self.assertEqual(remove_projects(a, ["gone", "nope"]), ["gone"])
+            self.assertEqual([p.id for p in Manifest.load(a.manifest).projects], ["kept"])
+            self.assertEqual(note.read_text(), "remember")                       # local file untouched
+            self.assertTrue((a.repo / "memory" / "gone" / "MEMORY.md").exists())  # saved memory stays in the repo
+            rep = sync_once(b)
+            self.assertEqual(rep.deleted + rep.trashed, [])
+            self.assertEqual([p.id for p in Manifest.load(b.manifest).projects], ["kept"])
+            self.assertEqual(remove_projects(a, ["gone"]), [])                    # repeat is harmless
